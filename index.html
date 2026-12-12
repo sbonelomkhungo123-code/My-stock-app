@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="FinLens" />
-  <title>FinLens • JSE & US Stock Financials</title>
+  <title>FinLens • SEC EDGAR & JSE Financials</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310b981'/%3E%3Cpath d='M14 44 L26 30 L36 36 L50 18' stroke='white' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='50' cy='18' r='4' fill='white'/%3E%3C/svg%3E" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
   <style>
@@ -23,7 +23,6 @@
       --blue: #3b82f6;
       --blue-soft: rgba(59, 130, 246, 0.15);
       --gold: #f59e0b;
-      --red: #ef4444;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -53,21 +52,8 @@
       margin-bottom: 10px;
     }
 
-    .brand-title {
-      font-size: 17px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .market-badges {
-      display: flex;
-      gap: 6px;
-      font-size: 11px;
-      color: var(--muted);
-    }
-
+    .brand-title { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .market-badges { display: flex; gap: 6px; font-size: 11px; color: var(--muted); }
     .badge {
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -77,7 +63,6 @@
     }
 
     .search-wrap { position: relative; }
-
     .search-input-box {
       display: flex;
       align-items: center;
@@ -87,7 +72,6 @@
       padding: 0 12px;
     }
     .search-input-box:focus-within { border-color: var(--accent); }
-
     .search-input-box input {
       width: 100%;
       background: transparent;
@@ -97,7 +81,6 @@
       font-size: 15px;
       padding: 11px 8px;
     }
-
     .clear-btn {
       background: none;
       border: none;
@@ -108,12 +91,7 @@
       display: none;
     }
 
-    .filter-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 9px;
-    }
-
+    .filter-row { display: flex; gap: 8px; margin-top: 9px; }
     .filter-pill {
       flex: 1;
       text-align: center;
@@ -158,7 +136,6 @@
     }
     .result-item:last-child { border-bottom: none; }
     .result-item:active { background: var(--surface-2); }
-
     .res-left { display: flex; flex-direction: column; gap: 2px; }
     .res-ticker { font-weight: 700; font-size: 14px; }
     .res-name { font-size: 12px; color: var(--muted); }
@@ -172,11 +149,7 @@
     .res-exch.jse { color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
     .res-exch.us { color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.35); }
 
-    main {
-      padding: 12px 14px;
-      max-width: 780px;
-      margin: 0 auto;
-    }
+    main { padding: 12px 14px; max-width: 820px; margin: 0 auto; }
 
     .section-label {
       font-size: 11px;
@@ -207,11 +180,7 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .chip.active {
-      background: var(--accent);
-      color: #052e16;
-      border-color: var(--accent);
-    }
+    .chip.active { background: var(--accent); color: #052e16; border-color: var(--accent); }
 
     .stock-header-card {
       background: var(--surface);
@@ -221,13 +190,7 @@
       margin-top: 8px;
     }
 
-    .stock-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-    }
-
+    .stock-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
     .stock-name { font-size: 18px; font-weight: 700; margin: 0; }
     .stock-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
 
@@ -248,13 +211,7 @@
       background: rgba(245, 158, 11, 0.1);
     }
 
-    .exch-switcher {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 10px;
-      flex-wrap: wrap;
-    }
+    .exch-switcher { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
     .exch-switcher span { font-size: 11px; color: var(--muted); }
     .exch-btn {
       background: var(--surface-2);
@@ -279,30 +236,25 @@
 
     .tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 5px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
       margin-top: 12px;
       background: var(--surface);
       padding: 5px;
       border-radius: 12px;
       border: 1px solid var(--border);
     }
-
     .tab-btn {
       background: transparent;
       border: none;
       color: var(--muted);
-      font-size: 11.5px;
+      font-size: 12.5px;
       font-weight: 700;
       padding: 10px 4px;
       border-radius: 9px;
       cursor: pointer;
     }
-    .tab-btn.active {
-      background: var(--surface-2);
-      color: var(--text);
-    }
-    .tab-btn.highlight { color: #6ee7b7; }
+    .tab-btn.active { background: var(--surface-2); color: var(--text); }
 
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
@@ -317,13 +269,7 @@
     .card h3 { margin: 0 0 6px; font-size: 15px; }
     .card p { margin: 0 0 10px; font-size: 12.5px; color: var(--muted); line-height: 1.48; }
 
-    /* Graph Controls */
-    .seg-bar {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-bottom: 10px;
-    }
+    .seg-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
     .seg-btn {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -334,47 +280,39 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .seg-btn.active {
-      background: var(--blue-soft);
-      border-color: var(--blue);
-      color: #93c5fd;
-    }
+    .seg-btn.active { background: var(--blue-soft); border-color: var(--blue); color: #93c5fd; }
 
-    .demo-banner {
+    .controls-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      color: #fcd34d;
-      padding: 8px 10px;
-      border-radius: 10px;
-      font-size: 11.5px;
-      margin-bottom: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
     }
-    .demo-banner button {
-      background: rgba(245, 158, 11, 0.2);
-      border: 1px solid rgba(245, 158, 11, 0.45);
-      color: #fde68a;
-      border-radius: 7px;
-      padding: 4px 8px;
-      font-size: 11px;
+
+    .mini-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+    .mini-pill {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
-      white-space: nowrap;
     }
+    .mini-pill.active { background: var(--accent-soft); border-color: var(--accent); color: #6ee7b7; }
 
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 6px;
-      margin-bottom: 10px;
+      margin: 10px 0;
     }
     @media (max-width: 480px) {
       .stats-grid { grid-template-columns: repeat(2, 1fr); }
     }
-
     .stat-box {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -388,7 +326,7 @@
 
     .chart-wrap {
       position: relative;
-      height: 270px;
+      height: 280px;
       width: 100%;
       background: var(--bg);
       border: 1px solid var(--border);
@@ -396,111 +334,40 @@
       padding: 10px 8px 6px;
     }
 
-    .rows-header {
-      display: grid;
-      grid-template-columns: 72px 1fr 1fr 34px;
-      gap: 6px;
+    .table-wrap {
       margin-top: 12px;
-      margin-bottom: 6px;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--muted);
-      padding: 0 2px;
-    }
-
-    .data-row {
-      display: grid;
-      grid-template-columns: 72px 1fr 1fr 34px;
-      gap: 6px;
-      margin-bottom: 6px;
-      align-items: center;
-    }
-
-    .data-row input {
-      width: 100%;
-      min-width: 0;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
       background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      color: var(--text);
-      padding: 8px 8px;
-      font-size: 13px;
-      outline: none;
     }
-    .data-row input:focus { border-color: var(--accent); }
-
-    .del-row-btn {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: #f87171;
-      border-radius: 8px;
-      height: 34px;
-      font-size: 14px;
-      cursor: pointer;
-    }
-
-    .row-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-      flex-wrap: wrap;
-    }
-
-    .btn-primary {
-      flex: 1;
-      background: var(--accent);
-      color: #052e16;
-      border: none;
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 12.5px;
+    table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+    th:first-child, td:first-child {
+      position: sticky;
+      left: 0;
+      background: var(--surface);
+      text-align: left;
       font-weight: 700;
-      cursor: pointer;
+      z-index: 2;
+      border-right: 1px solid var(--border);
     }
-    .btn-secondary {
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
+    th { background: var(--surface-2); color: var(--muted); font-weight: 700; font-size: 11px; }
+    th:first-child { background: var(--surface-2); }
+    tr:last-child td { border-bottom: none; }
 
-    .link-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .ext-link {
+    .source-bar {
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      justify-content: center;
+      margin-top: 10px;
+      font-size: 11px;
+      color: var(--muted);
+      flex-wrap: wrap;
       gap: 6px;
-      text-decoration: none;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 11px 10px;
-      border-radius: 10px;
-      text-align: center;
-      line-height: 1.3;
     }
-    .ext-link.full {
-      grid-column: 1 / -1;
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: #6ee7b7;
-    }
-    .ext-link.blue-full {
-      grid-column: 1 / -1;
-      background: var(--blue-soft);
-      border-color: rgba(59, 130, 246, 0.6);
-      color: #93c5fd;
-    }
+    .source-bar a { color: #60a5fa; text-decoration: none; }
+    .loading-msg { text-align: center; padding: 24px 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
   </style>
 </head>
 <body>
@@ -509,22 +376,22 @@
     <div class="brand-row">
       <div class="brand-title">📈 FinLens</div>
       <div class="market-badges">
+        <span class="badge">🇺🇸 SEC EDGAR</span>
         <span class="badge">🇿🇦 JSE</span>
-        <span class="badge">🇺🇸 USA</span>
       </div>
     </div>
 
     <div class="search-wrap" id="searchWrap">
       <div class="search-input-box">
         <span>🔍</span>
-        <input id="searchInput" type="text" placeholder="Search ticker or name (e.g. SBK, Naspers, AAPL)..." autocomplete="off" />
+        <input id="searchInput" type="text" placeholder="Search ticker or name (e.g. AAPL, NVDA, SBK, Naspers)..." autocomplete="off" />
         <button id="clearBtn" class="clear-btn" aria-label="Clear">✕</button>
       </div>
 
       <div class="filter-row">
         <button class="filter-pill active" data-market="ALL">All Markets</button>
+        <button class="filter-pill" data-market="US">🇺🇸 USA (SEC)</button>
         <button class="filter-pill" data-market="JSE">🇿🇦 JSE Only</button>
-        <button class="filter-pill" data-market="US">🇺🇸 USA Only</button>
       </div>
 
       <div id="dropdown" class="dropdown"></div>
@@ -538,88 +405,49 @@
     <div class="stock-header-card">
       <div class="stock-top">
         <div>
-          <h1 class="stock-name" id="stockName">Standard Bank Group</h1>
-          <div class="stock-sub" id="stockSub">JSE:SBK • South Africa (JSE)</div>
+          <h1 class="stock-name" id="stockName">Apple Inc.</h1>
+          <div class="stock-sub" id="stockSub">NASDAQ:AAPL • USA</div>
         </div>
         <button class="star-btn" id="starBtn">☆ Save</button>
       </div>
 
       <div class="exch-switcher">
         <span>Exchange:</span>
-        <button class="exch-btn" data-exch="JSE">JSE</button>
         <button class="exch-btn" data-exch="NASDAQ">NASDAQ</button>
         <button class="exch-btn" data-exch="NYSE">NYSE</button>
+        <button class="exch-btn" data-exch="JSE">JSE</button>
       </div>
     </div>
 
     <div class="widget-box" id="symbolInfoBox"></div>
 
     <div class="tabs">
-      <button class="tab-btn active" data-tab="financials">📊 5Y Stats</button>
-      <button class="tab-btn highlight" data-tab="graphs">📉 Graphs</button>
-      <button class="tab-btn" data-tab="history">🕰️ 10–15Y</button>
-      <button class="tab-btn" data-tab="chart">📈 Price</button>
+      <button class="tab-btn active" data-tab="linked">📊 Graphs &amp; Stmts</button>
+      <button class="tab-btn" data-tab="tv">📺 TradingView 5Y</button>
+      <button class="tab-btn" data-tab="chart">📈 Price &amp; Info</button>
     </div>
 
-    <!-- TAB 1: Live 5Y TradingView Financials -->
-    <section id="tab-financials" class="tab-panel active">
+    <!-- TAB 1: LINKED FINANCIAL STATEMENTS & GRAPHS -->
+    <section id="tab-linked" class="tab-panel active">
+      <div class="card">
+        <div class="seg-bar">
+          <button class="seg-btn active" data-stmt="income">📄 Income Stmt</button>
+          <button class="seg-btn" data-stmt="balance">⚖️ Balance Sheet</button>
+          <button class="seg-btn" data-stmt="cashflow">💵 Cash Flow</button>
+        </div>
+
+        <div id="linkedContent">
+          <div class="loading-msg">Loading company financial statements...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TRADINGVIEW LIVE 5Y FINANCIALS -->
+    <section id="tab-tv" class="tab-panel">
       <div class="widget-box" id="financialsBox"></div>
     </section>
 
-    <!-- TAB 2: Interactive Financial Statement Graphs -->
-    <section id="tab-graphs" class="tab-panel">
-      <div class="card">
-        <h3>📉 Financial Growth Graphs</h3>
-        <p>Visualize multi-year financial statements and automatic growth &amp; margin trends for <strong id="graphStockLabel">JSE:SBK</strong>:</p>
-
-        <div class="seg-bar">
-          <button class="seg-btn active" data-gstmt="income">📄 Income Stmt</button>
-          <button class="seg-btn" data-gstmt="balance">⚖️ Balance Sheet</button>
-          <button class="seg-btn" data-gstmt="cashflow">💵 Cash Flow</button>
-        </div>
-
-        <div id="demoBanner" class="demo-banner" style="display:none;">
-          <span>✨ Showing <strong>Demo Preview</strong> — edit any numbers below to save real data for this stock.</span>
-          <button id="clearDemoBtn">Clear</button>
-        </div>
-
-        <div class="stats-grid">
-          <div class="stat-box"><span id="stat1Label">Latest</span><strong id="stat1Val">—</strong></div>
-          <div class="stat-box"><span id="stat2Label">Latest Net</span><strong id="stat2Val">—</strong></div>
-          <div class="stat-box"><span>Annual Growth</span><strong id="statCagrVal">—</strong></div>
-          <div class="stat-box"><span id="statRatioLabel">Margin %</span><strong id="statRatioVal">—</strong></div>
-        </div>
-
-        <div class="chart-wrap">
-          <canvas id="finChart"></canvas>
-        </div>
-
-        <div class="rows-header">
-          <span>Year</span>
-          <span id="col1Header">Revenue</span>
-          <span id="col2Header">Net Income</span>
-          <span></span>
-        </div>
-        <div id="rowsContainer"></div>
-
-        <div class="row-actions">
-          <button id="addRowBtn" class="btn-primary">➕ Add Year</button>
-          <button id="loadDemoBtn" class="btn-secondary">✨ Demo Data</button>
-          <button id="clearAllRowsBtn" class="btn-secondary">🗑 Reset</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: 10–15Y Statement Links -->
-    <section id="tab-history" class="tab-panel">
-      <div class="card">
-        <h3>🕰️ 10–15+ Year Statements</h3>
-        <p id="historyDesc">Open 10–15+ year financial statements for <strong>JSE:SBK</strong> (plug numbers into the <strong>📉 Graphs</strong> tab to chart them):</p>
-        <div class="link-grid" id="historyLinks"></div>
-      </div>
-    </section>
-
-    <!-- TAB 4: Price Chart & Company Profile -->
+    <!-- TAB 3: PRICE CHART & PROFILE -->
     <section id="tab-chart" class="tab-panel">
       <div class="widget-box" id="chartBox"></div>
       <div class="widget-box" id="profileBox" style="margin-top:12px;"></div>
@@ -628,10 +456,40 @@
 
   <script>
     const STOCKS = [
-      // JSE Top & Popular Stocks
+      // US Stocks
+      { symbol: "NASDAQ:AAPL", ticker: "AAPL", exchange: "NASDAQ", market: "US", name: "Apple Inc.", sector: "Technology" },
+      { symbol: "NASDAQ:MSFT", ticker: "MSFT", exchange: "NASDAQ", market: "US", name: "Microsoft Corp.", sector: "Technology" },
+      { symbol: "NASDAQ:NVDA", ticker: "NVDA", exchange: "NASDAQ", market: "US", name: "NVIDIA Corp.", sector: "Semiconductors" },
+      { symbol: "NASDAQ:GOOGL", ticker: "GOOGL", exchange: "NASDAQ", market: "US", name: "Alphabet Inc.", sector: "Technology" },
+      { symbol: "NASDAQ:AMZN", ticker: "AMZN", exchange: "NASDAQ", market: "US", name: "Amazon.com Inc.", sector: "E-Commerce & Cloud" },
+      { symbol: "NASDAQ:META", ticker: "META", exchange: "NASDAQ", market: "US", name: "Meta Platforms", sector: "Technology" },
+      { symbol: "NASDAQ:TSLA", ticker: "TSLA", exchange: "NASDAQ", market: "US", name: "Tesla Inc.", sector: "Automotive" },
+      { symbol: "NYSE:BRK.B", ticker: "BRK.B", exchange: "NYSE", market: "US", name: "Berkshire Hathaway", sector: "Conglomerate" },
+      { symbol: "NYSE:JPM", ticker: "JPM", exchange: "NYSE", market: "US", name: "JPMorgan Chase", sector: "Banking" },
+      { symbol: "NYSE:V", ticker: "V", exchange: "NYSE", market: "US", name: "Visa Inc.", sector: "Payments" },
+      { symbol: "NYSE:MA", ticker: "MA", exchange: "NYSE", market: "US", name: "Mastercard Inc.", sector: "Payments" },
+      { symbol: "NYSE:WMT", ticker: "WMT", exchange: "NYSE", market: "US", name: "Walmart Inc.", sector: "Retail" },
+      { symbol: "NASDAQ:COST", ticker: "COST", exchange: "NASDAQ", market: "US", name: "Costco Wholesale", sector: "Retail" },
+      { symbol: "NYSE:KO", ticker: "KO", exchange: "NYSE", market: "US", name: "The Coca-Cola Co.", sector: "Beverages" },
+      { symbol: "NASDAQ:PEP", ticker: "PEP", exchange: "NASDAQ", market: "US", name: "PepsiCo Inc.", sector: "Beverages" },
+      { symbol: "NYSE:JNJ", ticker: "JNJ", exchange: "NYSE", market: "US", name: "Johnson & Johnson", sector: "Healthcare" },
+      { symbol: "NYSE:LLY", ticker: "LLY", exchange: "NYSE", market: "US", name: "Eli Lilly & Co.", sector: "Pharmaceuticals" },
+      { symbol: "NYSE:UNH", ticker: "UNH", exchange: "NYSE", market: "US", name: "UnitedHealth Group", sector: "Healthcare" },
+      { symbol: "NASDAQ:NFLX", ticker: "NFLX", exchange: "NASDAQ", market: "US", name: "Netflix Inc.", sector: "Entertainment" },
+      { symbol: "NASDAQ:AMD", ticker: "AMD", exchange: "NASDAQ", market: "US", name: "Advanced Micro Devices", sector: "Semiconductors" },
+      { symbol: "NASDAQ:AVGO", ticker: "AVGO", exchange: "NASDAQ", market: "US", name: "Broadcom Inc.", sector: "Semiconductors" },
+      { symbol: "NYSE:ORCL", ticker: "ORCL", exchange: "NYSE", market: "US", name: "Oracle Corp.", sector: "Software" },
+      { symbol: "NYSE:CRM", ticker: "CRM", exchange: "NYSE", market: "US", name: "Salesforce Inc.", sector: "Software" },
+      { symbol: "NASDAQ:ADBE", ticker: "ADBE", exchange: "NASDAQ", market: "US", name: "Adobe Inc.", sector: "Software" },
+      { symbol: "NASDAQ:PLTR", ticker: "PLTR", exchange: "NASDAQ", market: "US", name: "Palantir Technologies", sector: "AI & Software" },
+      { symbol: "NYSE:XOM", ticker: "XOM", exchange: "NYSE", market: "US", name: "Exxon Mobil Corp.", sector: "Energy" },
+      { symbol: "NYSE:NKE", ticker: "NKE", exchange: "NYSE", market: "US", name: "NIKE Inc.", sector: "Apparel" },
+      { symbol: "NYSE:MCD", ticker: "MCD", exchange: "NYSE", market: "US", name: "McDonald's Corp.", sector: "Restaurants" },
+
+      // JSE Stocks
+      { symbol: "JSE:SBK", ticker: "SBK", exchange: "JSE", market: "JSE", name: "Standard Bank Group", sector: "Banking" },
       { symbol: "JSE:NPN", ticker: "NPN", exchange: "JSE", market: "JSE", name: "Naspers Ltd", sector: "Tech & Internet" },
       { symbol: "JSE:PRX", ticker: "PRX", exchange: "JSE", market: "JSE", name: "Prosus N.V.", sector: "Tech & Internet" },
-      { symbol: "JSE:SBK", ticker: "SBK", exchange: "JSE", market: "JSE", name: "Standard Bank Group", sector: "Banking" },
       { symbol: "JSE:FSR", ticker: "FSR", exchange: "JSE", market: "JSE", name: "FirstRand Ltd", sector: "Banking" },
       { symbol: "JSE:CPI", ticker: "CPI", exchange: "JSE", market: "JSE", name: "Capitec Bank Holdings", sector: "Banking" },
       { symbol: "JSE:ABG", ticker: "ABG", exchange: "JSE", market: "JSE", name: "Absa Group Ltd", sector: "Banking" },
@@ -642,7 +500,6 @@
       { symbol: "JSE:SOL", ticker: "SOL", exchange: "JSE", market: "JSE", name: "Sasol Ltd", sector: "Energy & Chemicals" },
       { symbol: "JSE:BHG", ticker: "BHG", exchange: "JSE", market: "JSE", name: "BHP Group Ltd", sector: "Mining" },
       { symbol: "JSE:BTI", ticker: "BTI", exchange: "JSE", market: "JSE", name: "British American Tobacco", sector: "Consumer Staples" },
-      { symbol: "JSE:ANH", ticker: "ANH", exchange: "JSE", market: "JSE", name: "AB InBev", sector: "Beverages" },
       { symbol: "JSE:GLN", ticker: "GLN", exchange: "JSE", market: "JSE", name: "Glencore plc", sector: "Mining" },
       { symbol: "JSE:AGL", ticker: "AGL", exchange: "JSE", market: "JSE", name: "Anglo American plc", sector: "Mining" },
       { symbol: "JSE:CFR", ticker: "CFR", exchange: "JSE", market: "JSE", name: "Richemont", sector: "Luxury Goods" },
@@ -664,108 +521,50 @@
       { symbol: "JSE:EXX", ticker: "EXX", exchange: "JSE", market: "JSE", name: "Exxaro Resources", sector: "Mining & Energy" },
       { symbol: "JSE:APN", ticker: "APN", exchange: "JSE", market: "JSE", name: "Aspen Pharmacare", sector: "Healthcare" },
       { symbol: "JSE:GRT", ticker: "GRT", exchange: "JSE", market: "JSE", name: "Growthpoint Properties", sector: "REIT" },
-      { symbol: "JSE:PPE", ticker: "PPE", exchange: "JSE", market: "JSE", name: "Purple Group", sector: "Fintech" },
-
-      // USA Popular Stocks
-      { symbol: "NASDAQ:AAPL", ticker: "AAPL", exchange: "NASDAQ", market: "US", name: "Apple Inc.", sector: "Technology", mtSlug: "apple" },
-      { symbol: "NASDAQ:MSFT", ticker: "MSFT", exchange: "NASDAQ", market: "US", name: "Microsoft Corp.", sector: "Technology", mtSlug: "microsoft" },
-      { symbol: "NASDAQ:NVDA", ticker: "NVDA", exchange: "NASDAQ", market: "US", name: "NVIDIA Corp.", sector: "Semiconductors" },
-      { symbol: "NASDAQ:GOOGL", ticker: "GOOGL", exchange: "NASDAQ", market: "US", name: "Alphabet Inc.", sector: "Technology" },
-      { symbol: "NASDAQ:AMZN", ticker: "AMZN", exchange: "NASDAQ", market: "US", name: "Amazon.com Inc.", sector: "E-Commerce & Cloud" },
-      { symbol: "NASDAQ:META", ticker: "META", exchange: "NASDAQ", market: "US", name: "Meta Platforms", sector: "Technology" },
-      { symbol: "NASDAQ:TSLA", ticker: "TSLA", exchange: "NASDAQ", market: "US", name: "Tesla Inc.", sector: "Automotive", mtSlug: "tesla" },
-      { symbol: "NYSE:BRK.B", ticker: "BRK.B", exchange: "NYSE", market: "US", name: "Berkshire Hathaway", sector: "Conglomerate" },
-      { symbol: "NYSE:JPM", ticker: "JPM", exchange: "NYSE", market: "US", name: "JPMorgan Chase", sector: "Banking" },
-      { symbol: "NYSE:V", ticker: "V", exchange: "NYSE", market: "US", name: "Visa Inc.", sector: "Payments" },
-      { symbol: "NYSE:MA", ticker: "MA", exchange: "NYSE", market: "US", name: "Mastercard Inc.", sector: "Payments" },
-      { symbol: "NYSE:WMT", ticker: "WMT", exchange: "NYSE", market: "US", name: "Walmart Inc.", sector: "Retail" },
-      { symbol: "NASDAQ:COST", ticker: "COST", exchange: "NASDAQ", market: "US", name: "Costco Wholesale", sector: "Retail" },
-      { symbol: "NYSE:KO", ticker: "KO", exchange: "NYSE", market: "US", name: "The Coca-Cola Co.", sector: "Beverages" },
-      { symbol: "NASDAQ:PEP", ticker: "PEP", exchange: "NASDAQ", market: "US", name: "PepsiCo Inc.", sector: "Beverages" },
-      { symbol: "NYSE:JNJ", ticker: "JNJ", exchange: "NYSE", market: "US", name: "Johnson & Johnson", sector: "Healthcare" },
-      { symbol: "NYSE:LLY", ticker: "LLY", exchange: "NYSE", market: "US", name: "Eli Lilly & Co.", sector: "Pharmaceuticals" },
-      { symbol: "NASDAQ:NFLX", ticker: "NFLX", exchange: "NASDAQ", market: "US", name: "Netflix Inc.", sector: "Entertainment" },
-      { symbol: "NASDAQ:AMD", ticker: "AMD", exchange: "NASDAQ", market: "US", name: "Advanced Micro Devices", sector: "Semiconductors" },
-      { symbol: "NASDAQ:AVGO", ticker: "AVGO", exchange: "NASDAQ", market: "US", name: "Broadcom Inc.", sector: "Semiconductors" },
-      { symbol: "NYSE:ORCL", ticker: "ORCL", exchange: "NYSE", market: "US", name: "Oracle Corp.", sector: "Software" },
-      { symbol: "NYSE:CRM", ticker: "CRM", exchange: "NYSE", market: "US", name: "Salesforce Inc.", sector: "Software", mtSlug: "salesforce" },
-      { symbol: "NASDAQ:PLTR", ticker: "PLTR", exchange: "NASDAQ", market: "US", name: "Palantir Technologies", sector: "AI & Software" },
-      { symbol: "NYSE:XOM", ticker: "XOM", exchange: "NYSE", market: "US", name: "Exxon Mobil Corp.", sector: "Energy" },
-      { symbol: "NYSE:NKE", ticker: "NKE", exchange: "NYSE", market: "US", name: "NIKE Inc.", sector: "Apparel" },
-      { symbol: "NYSE:MCD", ticker: "MCD", exchange: "NYSE", market: "US", name: "McDonald's Corp.", sector: "Restaurants" }
+      { symbol: "JSE:PPE", ticker: "PPE", exchange: "JSE", market: "JSE", name: "Purple Group", sector: "Fintech" }
     ];
 
-    const DEFAULT_QUICK = ["JSE:SBK", "JSE:NPN", "JSE:FSR", "JSE:SOL", "NASDAQ:AAPL", "NASDAQ:NVDA", "NASDAQ:TSLA", "NYSE:BRK.B"];
-
-    const STMT_CONFIG = {
-      income: {
-        col1: "Revenue",
-        col2: "Net Income",
-        ratioLabel: "Net Margin %",
-        lineLabel: "Net Margin %",
-        calcRatio: (v1, v2) => (v1 > 0 ? (v2 / v1) * 100 : null),
-        demo: [
-          { yr: "2014", v1: 52, v2: 10 },
-          { yr: "2016", v1: 64, v2: 12 },
-          { yr: "2018", v1: 79, v2: 16 },
-          { yr: "2020", v1: 88, v2: 15 },
-          { yr: "2022", v1: 118, v2: 26 },
-          { yr: "2024", v1: 145, v2: 34 },
-          { yr: "2025", v1: 162, v2: 39 }
-        ]
-      },
-      balance: {
-        col1: "Total Assets",
-        col2: "Total Debt",
-        ratioLabel: "Debt / Assets",
-        lineLabel: "Debt / Assets %",
-        calcRatio: (v1, v2) => (v1 > 0 ? (v2 / v1) * 100 : null),
-        demo: [
-          { yr: "2014", v1: 95, v2: 28 },
-          { yr: "2016", v1: 112, v2: 34 },
-          { yr: "2018", v1: 135, v2: 38 },
-          { yr: "2020", v1: 168, v2: 49 },
-          { yr: "2022", v1: 196, v2: 46 },
-          { yr: "2024", v1: 224, v2: 44 },
-          { yr: "2025", v1: 245, v2: 42 }
-        ]
-      },
-      cashflow: {
-        col1: "Operating CF",
-        col2: "Free Cash Flow",
-        ratioLabel: "FCF / OCF %",
-        lineLabel: "FCF Conversion %",
-        calcRatio: (v1, v2) => (v1 > 0 ? (v2 / v1) * 100 : null),
-        demo: [
-          { yr: "2014", v1: 14, v2: 9 },
-          { yr: "2016", v1: 18, v2: 12 },
-          { yr: "2018", v1: 23, v2: 16 },
-          { yr: "2020", v1: 24, v2: 17 },
-          { yr: "2022", v1: 35, v2: 26 },
-          { yr: "2024", v1: 44, v2: 34 },
-          { yr: "2025", v1: 49, v2: 39 }
-        ]
-      }
+    const STMT_METRICS = {
+      income: [
+        { key: "revenue", label: "Revenue" },
+        { key: "grossProfit", label: "Gross Profit" },
+        { key: "opInc", label: "Operating Income" },
+        { key: "netInc", label: "Net Income" },
+        { key: "eps", label: "Diluted EPS", perShare: true }
+      ],
+      balance: [
+        { key: "assets", label: "Total Assets" },
+        { key: "cash", label: "Cash & Equiv." },
+        { key: "liabilities", label: "Total Liabilities" },
+        { key: "debt", label: "Debt" },
+        { key: "equity", label: "Equity" }
+      ],
+      cashflow: [
+        { key: "ocf", label: "Operating CF" },
+        { key: "capex", label: "CapEx" },
+        { key: "fcf", label: "Free Cash Flow" }
+      ]
     };
 
-    function safeGet(key, fallback) {
-      try {
-        const v = localStorage.getItem(key);
-        return v ? JSON.parse(v) : fallback;
-      } catch (e) { return fallback; }
-    }
-    function safeSet(key, val) {
-      try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
-    }
+    const CURRENCY_SYMBOL = { USD: "$", ZAR: "R", EUR: "€", GBP: "£", ZAc: "R" };
+    const DEFAULT_QUICK = ["NASDAQ:AAPL", "NASDAQ:NVDA", "NASDAQ:MSFT", "JSE:SBK", "JSE:NPN", "JSE:FSR", "JSE:SHP"];
 
-    let watchlist = safeGet("stock_watchlist_v1", ["JSE:SBK", "JSE:NPN", "NASDAQ:AAPL"]);
-    let graphStore = safeGet("stock_graphs_v1", {});
-    let currentStock = safeGet("last_stock_v1", STOCKS[2]);
+    function safeGet(k, fb) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch (e) { return fb; } }
+    function safeSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+    let watchlist = safeGet("stock_watchlist_v1", ["NASDAQ:AAPL", "JSE:SBK", "JSE:NPN"]);
+    let currentStock = safeGet("last_stock_v3", STOCKS[0]);
     let marketFilter = "ALL";
-    let activeTab = "financials";
-    let activeGraphStmt = "income";
-    let loadedTabsForSymbol = {};
-    let finChartInstance = null;
+    let activeTab = "linked";
+    let activeStmt = "income";
+    let selectedMetricKey = "revenue";
+    let compareRevNet = false;
+    let showYoYLine = true;
+    let yearRange = 15;
+
+    const dataCache = new Map();
+    let loadedTvTabs = {};
+    let mainChart = null;
 
     const searchInput = document.getElementById("searchInput");
     const clearBtn = document.getElementById("clearBtn");
@@ -781,7 +580,6 @@
       const widgetDiv = document.createElement("div");
       widgetDiv.className = "tradingview-widget-container__widget";
       wrapper.appendChild(widgetDiv);
-
       const script = document.createElement("script");
       script.type = "text/javascript";
       script.src = scriptUrl;
@@ -791,19 +589,273 @@
       containerEl.appendChild(wrapper);
     }
 
-    function findStockBySymbol(sym) {
-      return STOCKS.find(s => s.symbol === sym);
+    function formatMoney(val, currency = "USD", perShare = false) {
+      if (val == null || isNaN(val)) return "—";
+      const sym = CURRENCY_SYMBOL[currency] || (currency + " ");
+      const sign = val < 0 ? "-" : "";
+      const abs = Math.abs(val);
+      if (perShare) return `${sign}${sym}${abs.toFixed(2)}`;
+      if (abs >= 1e12) return `${sign}${sym}${(abs / 1e12).toFixed(2)}T`;
+      if (abs >= 1e9) return `${sign}${sym}${(abs / 1e9).toFixed(2)}B`;
+      if (abs >= 1e6) return `${sign}${sym}${(abs / 1e6).toFixed(1)}M`;
+      if (abs >= 1e3) return `${sign}${sym}${(abs / 1e3).toFixed(0)}K`;
+      return `${sign}${sym}${abs.toFixed(0)}`;
+    }
+
+    function calcCagr(series, years, span) {
+      const valid = years.filter(y => series[y] != null);
+      if (valid.length < 2) return null;
+      const latest = valid[valid.length - 1];
+      let past = valid.find(y => y === String(Number(latest) - span))
+        || valid.find(y => Math.abs(Number(y) - (Number(latest) - span)) <= 1 && Number(y) < Number(latest));
+      if (!past) {
+        if (span >= 90 || valid.length < span) past = valid[0];
+        else return null;
+      }
+      const actualSpan = Number(latest) - Number(past);
+      if (actualSpan <= 0 || series[past] <= 0 || series[latest] <= 0) return null;
+      return (Math.pow(series[latest] / series[past], 1 / actualSpan) - 1) * 100;
+    }
+
+    async function loadLinkedStatements(stock) {
+      const container = document.getElementById("linkedContent");
+      const key = stock.symbol;
+      const fileSlug = key.replace(":", "_");
+
+      if (dataCache.has(key)) {
+        renderLinkedView(dataCache.get(key));
+        return;
+      }
+
+      container.innerHTML = `<div class="loading-msg">⏳ Loading financial statements &amp; graphs for <strong>${stock.name || stock.ticker}</strong>...</div>`;
+
+      try {
+        const res = await fetch(`./data/${encodeURIComponent(fileSlug)}.json?t=${Date.now()}`);
+        if (!res.ok) throw new Error("NOT_FOUND");
+        const json = await res.json();
+        dataCache.set(key, json);
+        renderLinkedView(json);
+      } catch (e) {
+        container.innerHTML = `
+          <div class="loading-msg">
+            No pre-loaded statements found for <strong>${stock.symbol}</strong> yet.<br><br>
+            If you just added the GitHub workflow, wait ~1 minute for GitHub Actions to finish downloading all companies, then refresh.<br><br>
+            Or tap <strong>📺 TradingView 5Y</strong> above to view live data for any custom ticker.
+          </div>
+        `;
+      }
+    }
+
+    function renderLinkedView(data) {
+      const container = document.getElementById("linkedContent");
+      const defs = STMT_METRICS[activeStmt];
+      const stmtData = data[activeStmt] || {};
+
+      if (!defs.some(d => d.key === selectedMetricKey)) {
+        selectedMetricKey = defs[0].key;
+      }
+      if (activeStmt !== "income") compareRevNet = false;
+
+      const stmtYears = (data.years || []).filter(y => defs.some(d => stmtData[d.key]?.[y] != null));
+      if (stmtYears.length === 0) {
+        container.innerHTML = `<div class="loading-msg">No ${activeStmt} data available for ${data.symbol}.</div>`;
+        return;
+      }
+
+      const displayYears = yearRange >= 90 ? stmtYears : stmtYears.slice(-yearRange);
+      const activeDef = defs.find(d => d.key === selectedMetricKey) || defs[0];
+      const series = stmtData[activeDef.key] || {};
+      const validYrs = stmtYears.filter(y => series[y] != null);
+      const latestYr = validYrs[validYrs.length - 1];
+      const latestVal = latestYr ? series[latestYr] : null;
+
+      const c5 = calcCagr(series, stmtYears, 5);
+      const c10 = calcCagr(series, stmtYears, 10);
+      const cAll = calcCagr(series, stmtYears, 99);
+
+      const fmtC = (v) => v == null ? { t: "—", c: "" } : { t: `${v >= 0 ? "+" : ""}${v.toFixed(1)}%/yr`, c: v >= 0 ? "pos" : "neg" };
+      const f5 = fmtC(c5), f10 = fmtC(c10), fAll = fmtC(cAll);
+
+      const metricPills = defs.map(d =>
+        `<button class="mini-pill ${!compareRevNet && d.key === activeDef.key ? "active" : ""}" data-metric="${d.key}">${d.label}</button>`
+      ).join("") + (activeStmt === "income"
+        ? `<button class="mini-pill ${compareRevNet ? "active" : ""}" id="cmpRevNetBtn">Rev vs Net Inc</button>`
+        : "");
+
+      const rangeOptions = [
+        { n: 5, l: "5Y" },
+        { n: 10, l: "10Y" },
+        { n: 15, l: "15Y" },
+        { n: 99, l: `All (${stmtYears.length}Y)` }
+      ].map(r => `<button class="mini-pill ${yearRange === r.n ? "active" : ""}" data-range="${r.n}">${r.l}</button>`).join("");
+
+      const tableYears = [...displayYears].reverse();
+
+      container.innerHTML = `
+        <div class="controls-row">
+          <div class="mini-pills">${metricPills}</div>
+        </div>
+        <div class="controls-row">
+          <div class="mini-pills">${rangeOptions}</div>
+          ${!compareRevNet ? `<button class="mini-pill ${showYoYLine ? "active" : ""}" id="yoyBtn">YoY Growth %</button>` : ""}
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box"><span>Latest (${latestYr || "—"})</span><strong>${formatMoney(latestVal, data.currency, activeDef.perShare)}</strong></div>
+          <div class="stat-box"><span>5Y Growth</span><strong class="${f5.c}">${f5.t}</strong></div>
+          <div class="stat-box"><span>10Y Growth</span><strong class="${f10.c}">${f10.t}</strong></div>
+          <div class="stat-box"><span>Full (${stmtYears.length}Y)</span><strong class="${fAll.c}">${fAll.t}</strong></div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="mainChartCanvas"></canvas>
+        </div>
+
+        <div class="section-label" style="margin-top:14px;">Exact Financial Statement Numbers (${data.currency})</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Line Item</th>
+                ${tableYears.map(y => `<th>FY ${y}</th>`).join("")}
+              </tr>
+            </thead>
+            <tbody>
+              ${defs.map(d => `
+                <tr>
+                  <td>${d.label}</td>
+                  ${tableYears.map(y => `<td>${formatMoney(stmtData[d.key]?.[y], data.currency, d.perShare)}</td>`).join("")}
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="source-bar">
+          <span>Source: ${data.source} • Updated ${data.updated}</span>
+          ${data.cik ? `<a href="https://www.sec.gov/edgar/browse/?CIK=${data.cik}" target="_blank" rel="noopener">SEC Filings ↗</a>` : ""}
+        </div>
+      `;
+
+      container.querySelectorAll("[data-metric]").forEach(b => {
+        b.onclick = () => { compareRevNet = false; selectedMetricKey = b.dataset.metric; renderLinkedView(data); };
+      });
+      const cmpBtn = document.getElementById("cmpRevNetBtn");
+      if (cmpBtn) cmpBtn.onclick = () => { compareRevNet = !compareRevNet; renderLinkedView(data); };
+      container.querySelectorAll("[data-range]").forEach(b => {
+        b.onclick = () => { yearRange = parseInt(b.dataset.range, 10); renderLinkedView(data); };
+      });
+      const yoyBtn = document.getElementById("yoyBtn");
+      if (yoyBtn) yoyBtn.onclick = () => { showYoYLine = !showYoYLine; renderLinkedView(data); };
+
+      drawLinkedChart(displayYears, stmtData, activeDef, data.currency);
+    }
+
+    function drawLinkedChart(years, stmtData, activeDef, currency) {
+      const canvas = document.getElementById("mainChartCanvas");
+      if (!canvas) return;
+      if (mainChart) { mainChart.destroy(); mainChart = null; }
+
+      const ctx = canvas.getContext("2d");
+
+      if (compareRevNet) {
+        mainChart = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: years,
+            datasets: [
+              { label: "Revenue", data: years.map(y => stmtData.revenue?.[y] ?? null), backgroundColor: "rgba(59, 130, 246, 0.82)", borderRadius: 4 },
+              { label: "Net Income", data: years.map(y => stmtData.netInc?.[y] ?? null), backgroundColor: "rgba(16, 185, 129, 0.85)", borderRadius: 4 }
+            ]
+          },
+          options: chartOpts(currency, false, false)
+        });
+        return;
+      }
+
+      const vals = years.map(y => stmtData[activeDef.key]?.[y] ?? null);
+      const yoy = years.map((y, i) => {
+        if (i === 0 || vals[i] == null || vals[i - 1] == null || vals[i - 1] <= 0) return null;
+        return ((vals[i] - vals[i - 1]) / vals[i - 1]) * 100;
+      });
+
+      const datasets = [{
+        type: "bar",
+        label: activeDef.label,
+        data: vals,
+        backgroundColor: vals.map(v => (v != null && v < 0) ? "rgba(239, 68, 68, 0.78)" : "rgba(16, 185, 129, 0.82)"),
+        borderRadius: 5,
+        yAxisID: "y",
+        order: 2
+      }];
+
+      if (showYoYLine) {
+        datasets.push({
+          type: "line",
+          label: "YoY Growth %",
+          data: yoy,
+          borderColor: "#f59e0b",
+          backgroundColor: "#f59e0b",
+          borderWidth: 2,
+          pointRadius: 2.5,
+          tension: 0.25,
+          yAxisID: "y1",
+          order: 1
+        });
+      }
+
+      mainChart = new Chart(ctx, {
+        data: { labels: years, datasets },
+        options: chartOpts(currency, activeDef.perShare, showYoYLine)
+      });
+    }
+
+    function chartOpts(currency, perShare, hasRightAxis) {
+      const scales = {
+        x: { ticks: { color: "#94a3b8", font: { size: 10 }, maxRotation: 45 }, grid: { display: false } },
+        y: {
+          position: "left",
+          ticks: { color: "#94a3b8", font: { size: 10 }, callback: v => formatMoney(v, currency, perShare) },
+          grid: { color: "rgba(38, 50, 74, 0.55)" }
+        }
+      };
+      if (hasRightAxis) {
+        scales.y1 = {
+          position: "right",
+          ticks: { color: "#f59e0b", font: { size: 10 }, callback: v => v.toFixed(0) + "%" },
+          grid: { drawOnChartArea: false }
+        };
+      }
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { labels: { color: "#f1f5f9", boxWidth: 11, font: { size: 11 } } },
+          tooltip: {
+            backgroundColor: "#131a2a",
+            borderColor: "#26324a",
+            borderWidth: 1,
+            callbacks: {
+              label: (c) => c.raw == null ? "" : (c.dataset.yAxisID === "y1"
+                ? `${c.dataset.label}: ${c.raw >= 0 ? "+" : ""}${c.raw.toFixed(1)}%`
+                : `${c.dataset.label}: ${formatMoney(c.raw, currency, perShare)}`)
+            }
+          }
+        },
+        scales
+      };
     }
 
     function selectStock(stock) {
       currentStock = stock;
-      safeSet("last_stock_v1", stock);
-      loadedTabsForSymbol = {};
+      safeSet("last_stock_v3", stock);
+      loadedTvTabs = {};
 
       document.getElementById("stockName").textContent = stock.name || stock.ticker;
-      const countryLabel = stock.exchange === "JSE" ? "South Africa (JSE)" : `USA (${stock.exchange})`;
-      document.getElementById("stockSub").textContent = `${stock.symbol} • ${countryLabel}`;
-      document.getElementById("graphStockLabel").textContent = stock.symbol;
+      document.getElementById("stockSub").textContent = stock.exchange === "JSE"
+        ? `JSE:${stock.ticker} • South Africa (JSE)`
+        : `${stock.symbol} • USA`;
 
       document.querySelectorAll(".exch-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.exch === stock.exchange);
@@ -811,47 +863,30 @@
 
       updateStarButton();
       renderQuickChips();
-      renderHistoryPanel(stock);
 
       mountTradingViewWidget(
         document.getElementById("symbolInfoBox"),
         "https://s3.tradingview.com/external-embedding/embed-widget-symbol-info.js",
-        {
-          symbol: stock.symbol,
-          width: "100%",
-          locale: "en",
-          colorTheme: "dark",
-          isTransparent: true
-        }
+        { symbol: stock.symbol, width: "100%", locale: "en", colorTheme: "dark", isTransparent: true }
       );
 
-      loadTabWidget(activeTab);
+      loadTab(activeTab);
     }
 
-    function loadTabWidget(tab) {
-      if (tab === "graphs") {
-        renderGraphSection();
+    function loadTab(tab) {
+      if (tab === "linked") {
+        loadLinkedStatements(currentStock);
         return;
       }
-      if (tab === "history") return;
-
       const sym = currentStock.symbol;
-      if (loadedTabsForSymbol[tab] === sym) return;
-      loadedTabsForSymbol[tab] = sym;
+      if (loadedTvTabs[tab] === sym) return;
+      loadedTvTabs[tab] = sym;
 
-      if (tab === "financials") {
+      if (tab === "tv") {
         mountTradingViewWidget(
           document.getElementById("financialsBox"),
           "https://s3.tradingview.com/external-embedding/embed-widget-financials.js",
-          {
-            isTransparent: true,
-            displayMode: "regular",
-            width: "100%",
-            height: 760,
-            colorTheme: "dark",
-            symbol: sym,
-            locale: "en"
-          }
+          { isTransparent: true, displayMode: "regular", width: "100%", height: 760, colorTheme: "dark", symbol: sym, locale: "en" }
         );
       } else if (tab === "chart") {
         mountTradingViewWidget(
@@ -859,319 +894,16 @@
           "https://s3.tradingview.com/external-embedding/embed-widget-symbol-overview.js",
           {
             symbols: [[currentStock.name || currentStock.ticker, `${sym}|12M`]],
-            chartOnly: false,
-            width: "100%",
-            height: 410,
-            locale: "en",
-            colorTheme: "dark",
-            autosize: false,
-            showVolume: true,
-            scalePosition: "right",
-            scaleMode: "Normal",
-            changeMode: "price-and-percent",
-            chartType: "area",
-            isTransparent: true
+            chartOnly: false, width: "100%", height: 410, locale: "en", colorTheme: "dark",
+            autosize: false, showVolume: true, scalePosition: "right", scaleMode: "Normal",
+            changeMode: "price-and-percent", chartType: "area", isTransparent: true
           }
         );
         mountTradingViewWidget(
           document.getElementById("profileBox"),
           "https://s3.tradingview.com/external-embedding/embed-widget-symbol-profile.js",
-          {
-            width: "100%",
-            height: 430,
-            isTransparent: true,
-            colorTheme: "dark",
-            symbol: sym,
-            locale: "en"
-          }
+          { width: "100%", height: 430, isTransparent: true, colorTheme: "dark", symbol: sym, locale: "en" }
         );
-      }
-    }
-
-    // ==================== INTERACTIVE FINANCIAL GRAPHS ====================
-    function getActiveRows() {
-      const stockData = graphStore[currentStock.symbol] || {};
-      const savedRows = stockData[activeGraphStmt];
-      if (Array.isArray(savedRows)) {
-        return { rows: savedRows, isDemo: false };
-      }
-      return {
-        rows: STMT_CONFIG[activeGraphStmt].demo.map(r => ({ ...r })),
-        isDemo: true
-      };
-    }
-
-    function saveRows(rows) {
-      if (!graphStore[currentStock.symbol]) graphStore[currentStock.symbol] = {};
-      graphStore[currentStock.symbol][activeGraphStmt] = rows;
-      safeSet("stock_graphs_v1", graphStore);
-    }
-
-    function fmtNum(v) {
-      if (v == null || isNaN(v)) return "—";
-      const n = Number(v);
-      return Number.isInteger(n) ? String(n) : n.toFixed(1);
-    }
-
-    function renderGraphSection() {
-      const cfg = STMT_CONFIG[activeGraphStmt];
-      const { rows, isDemo } = getActiveRows();
-
-      document.getElementById("demoBanner").style.display = isDemo ? "flex" : "none";
-      document.getElementById("col1Header").textContent = cfg.col1;
-      document.getElementById("col2Header").textContent = cfg.col2;
-      document.getElementById("stat1Label").textContent = `Latest ${cfg.col1}`;
-      document.getElementById("stat2Label").textContent = `Latest ${cfg.col2}`;
-      document.getElementById("statRatioLabel").textContent = cfg.ratioLabel;
-
-      const sorted = [...rows].sort((a, b) => Number(a.yr) - Number(b.yr));
-      const valid = sorted.filter(r => r.yr && (r.v1 !== "" || r.v2 !== ""));
-
-      // Stats Cards
-      const last = valid[valid.length - 1];
-      const first = valid[0];
-      document.getElementById("stat1Val").textContent = last && last.v1 !== "" ? fmtNum(last.v1) : "—";
-      document.getElementById("stat2Val").textContent = last && last.v2 !== "" ? fmtNum(last.v2) : "—";
-
-      const cagrEl = document.getElementById("statCagrVal");
-      cagrEl.className = "";
-      if (valid.length >= 2 && Number(first.v1) > 0 && Number(last.v1) > 0 && Number(last.yr) > Number(first.yr)) {
-        const yrs = Number(last.yr) - Number(first.yr);
-        const cagr = (Math.pow(Number(last.v1) / Number(first.v1), 1 / yrs) - 1) * 100;
-        cagrEl.textContent = `${cagr >= 0 ? "+" : ""}${cagr.toFixed(1)}%/yr`;
-        cagrEl.className = cagr >= 0 ? "pos" : "neg";
-      } else {
-        cagrEl.textContent = "—";
-      }
-
-      const ratioVal = last ? cfg.calcRatio(Number(last.v1), Number(last.v2)) : null;
-      document.getElementById("statRatioVal").textContent = ratioVal != null ? `${ratioVal.toFixed(1)}%` : "—";
-
-      // Render Editable Rows
-      const container = document.getElementById("rowsContainer");
-      container.innerHTML = "";
-      rows.forEach((row, idx) => {
-        const div = document.createElement("div");
-        div.className = "data-row";
-        div.innerHTML = `
-          <input type="number" class="r-yr" value="${row.yr}" placeholder="2025" />
-          <input type="number" step="any" class="r-v1" value="${row.v1}" placeholder="0" />
-          <input type="number" step="any" class="r-v2" value="${row.v2}" placeholder="0" />
-          <button class="del-row-btn" title="Delete">✕</button>
-        `;
-        const yrIn = div.querySelector(".r-yr");
-        const v1In = div.querySelector(".r-v1");
-        const v2In = div.querySelector(".r-v2");
-
-        const onEdit = () => {
-          const updated = rows.map(r => ({ ...r }));
-          updated[idx] = { yr: yrIn.value, v1: v1In.value === "" ? "" : Number(v1In.value), v2: v2In.value === "" ? "" : Number(v2In.value) };
-          saveRows(updated);
-          renderGraphChartOnly();
-        };
-
-        yrIn.addEventListener("input", onEdit);
-        v1In.addEventListener("input", onEdit);
-        v2In.addEventListener("input", onEdit);
-        div.querySelector(".del-row-btn").onclick = () => {
-          const updated = rows.filter((_, i) => i !== idx);
-          saveRows(updated);
-          renderGraphSection();
-        };
-        container.appendChild(div);
-      });
-
-      drawChart(valid, cfg);
-    }
-
-    function renderGraphChartOnly() {
-      const cfg = STMT_CONFIG[activeGraphStmt];
-      const { rows, isDemo } = getActiveRows();
-      document.getElementById("demoBanner").style.display = isDemo ? "flex" : "none";
-      const valid = [...rows].sort((a, b) => Number(a.yr) - Number(b.yr)).filter(r => r.yr && (r.v1 !== "" || r.v2 !== ""));
-
-      const last = valid[valid.length - 1];
-      const first = valid[0];
-      document.getElementById("stat1Val").textContent = last && last.v1 !== "" ? fmtNum(last.v1) : "—";
-      document.getElementById("stat2Val").textContent = last && last.v2 !== "" ? fmtNum(last.v2) : "—";
-
-      const cagrEl = document.getElementById("statCagrVal");
-      cagrEl.className = "";
-      if (valid.length >= 2 && Number(first.v1) > 0 && Number(last.v1) > 0 && Number(last.yr) > Number(first.yr)) {
-        const yrs = Number(last.yr) - Number(first.yr);
-        const cagr = (Math.pow(Number(last.v1) / Number(first.v1), 1 / yrs) - 1) * 100;
-        cagrEl.textContent = `${cagr >= 0 ? "+" : ""}${cagr.toFixed(1)}%/yr`;
-        cagrEl.className = cagr >= 0 ? "pos" : "neg";
-      } else {
-        cagrEl.textContent = "—";
-      }
-
-      const ratioVal = last ? cfg.calcRatio(Number(last.v1), Number(last.v2)) : null;
-      document.getElementById("statRatioVal").textContent = ratioVal != null ? `${ratioVal.toFixed(1)}%` : "—";
-
-      drawChart(valid, cfg);
-    }
-
-    function drawChart(validRows, cfg) {
-      const canvas = document.getElementById("finChart");
-      if (!canvas) return;
-      if (finChartInstance) {
-        finChartInstance.destroy();
-        finChartInstance = null;
-      }
-
-      const labels = validRows.map(r => r.yr);
-      const data1 = validRows.map(r => r.v1 === "" ? null : Number(r.v1));
-      const data2 = validRows.map(r => r.v2 === "" ? null : Number(r.v2));
-      const ratios = validRows.map(r => {
-        if (r.v1 === "" || r.v2 === "") return null;
-        return cfg.calcRatio(Number(r.v1), Number(r.v2));
-      });
-
-      finChartInstance = new Chart(canvas.getContext("2d"), {
-        data: {
-          labels,
-          datasets: [
-            {
-              type: "bar",
-              label: cfg.col1,
-              data: data1,
-              backgroundColor: "rgba(59, 130, 246, 0.82)",
-              borderRadius: 5,
-              yAxisID: "y",
-              order: 2
-            },
-            {
-              type: "bar",
-              label: cfg.col2,
-              data: data2,
-              backgroundColor: "rgba(16, 185, 129, 0.85)",
-              borderRadius: 5,
-              yAxisID: "y",
-              order: 3
-            },
-            {
-              type: "line",
-              label: cfg.lineLabel,
-              data: ratios,
-              borderColor: "#f59e0b",
-              backgroundColor: "#f59e0b",
-              borderWidth: 2,
-              pointRadius: 3,
-              tension: 0.25,
-              yAxisID: "y1",
-              order: 1
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          interaction: { mode: "index", intersect: false },
-          plugins: {
-            legend: {
-              labels: { color: "#f1f5f9", boxWidth: 11, font: { size: 11 } }
-            },
-            tooltip: {
-              backgroundColor: "#131a2a",
-              borderColor: "#26324a",
-              borderWidth: 1,
-              callbacks: {
-                label: (ctx) => {
-                  if (ctx.raw == null) return "";
-                  if (ctx.dataset.yAxisID === "y1") return `${ctx.dataset.label}: ${ctx.raw.toFixed(1)}%`;
-                  return `${ctx.dataset.label}: ${fmtNum(ctx.raw)}`;
-                }
-              }
-            }
-          },
-          scales: {
-            x: {
-              ticks: { color: "#94a3b8", font: { size: 10.5 } },
-              grid: { display: false }
-            },
-            y: {
-              position: "left",
-              ticks: { color: "#94a3b8", font: { size: 10 } },
-              grid: { color: "rgba(38, 50, 74, 0.55)" }
-            },
-            y1: {
-              position: "right",
-              ticks: {
-                color: "#f59e0b",
-                font: { size: 10 },
-                callback: v => v.toFixed(0) + "%"
-              },
-              grid: { drawOnChartArea: false }
-            }
-          }
-        }
-      });
-    }
-
-    document.querySelectorAll("[data-gstmt]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-gstmt]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        activeGraphStmt = btn.dataset.gstmt;
-        renderGraphSection();
-      });
-    });
-
-    document.getElementById("addRowBtn").addEventListener("click", () => {
-      const { rows } = getActiveRows();
-      const updated = rows.map(r => ({ ...r }));
-      const lastYr = updated.length ? Number(updated[updated.length - 1].yr) : 2024;
-      updated.push({ yr: String((isNaN(lastYr) ? 2024 : lastYr) + 1), v1: "", v2: "" });
-      saveRows(updated);
-      renderGraphSection();
-    });
-
-    document.getElementById("loadDemoBtn").addEventListener("click", () => {
-      if (graphStore[currentStock.symbol]) {
-        delete graphStore[currentStock.symbol][activeGraphStmt];
-        safeSet("stock_graphs_v1", graphStore);
-      }
-      renderGraphSection();
-    });
-
-    document.getElementById("clearDemoBtn").addEventListener("click", () => {
-      saveRows([{ yr: "2024", v1: "", v2: "" }, { yr: "2025", v1: "", v2: "" }]);
-      renderGraphSection();
-    });
-
-    document.getElementById("clearAllRowsBtn").addEventListener("click", () => {
-      saveRows([{ yr: "2024", v1: "", v2: "" }, { yr: "2025", v1: "", v2: "" }]);
-      renderGraphSection();
-    });
-
-    // ==================== 10–15Y LINKS & SEARCH ====================
-    function renderHistoryPanel(stock) {
-      const isJSE = stock.exchange === "JSE";
-      const roicTicker = isJSE ? `${stock.ticker}.JO` : stock.ticker;
-      const companyLabel = stock.name && stock.name !== stock.ticker ? stock.name : stock.ticker;
-      const linksEl = document.getElementById("historyLinks");
-
-      document.getElementById("historyDesc").innerHTML =
-        `Open <strong>10–15+ year</strong> statements for <strong>${stock.symbol}</strong>, then enter numbers in the <strong>📉 Graphs</strong> tab to chart them:`;
-
-      if (isJSE) {
-        const pdfQ = encodeURIComponent(`"${companyLabel}" "annual report" filetype:pdf`);
-        linksEl.innerHTML = `
-          <a class="ext-link full" href="https://www.roic.ai/quote/${encodeURIComponent(roicTicker)}" target="_blank" rel="noopener">🕰️ ROIC.AI 13-Year Overview (${roicTicker})</a>
-          <a class="ext-link" href="https://www.google.com/search?q=${pdfQ}" target="_blank" rel="noopener">📄 10–15Y Annual Report PDFs</a>
-          <a class="ext-link" href="https://stockanalysis.com/quote/jse/${encodeURIComponent(stock.ticker)}/financials/" target="_blank" rel="noopener">📊 StockAnalysis JSE</a>
-        `;
-      } else {
-        const slug = stock.mtSlug;
-        const incUrl = slug
-          ? `https://www.macrotrends.net/stocks/charts/${encodeURIComponent(stock.ticker)}/${slug}/income-statement`
-          : `https://www.google.com/search?q=${encodeURIComponent(`site:macrotrends.net/stocks/charts/${stock.ticker} "income statement"`)}`;
-        linksEl.innerHTML = `
-          <a class="ext-link full" href="${incUrl}" target="_blank" rel="noopener">📄 Macrotrends 15-Year Statements (${stock.ticker})</a>
-          <a class="ext-link" href="https://www.roic.ai/quote/${encodeURIComponent(roicTicker)}" target="_blank" rel="noopener">🕰️ ROIC.AI Multi-Year</a>
-          <a class="ext-link" href="https://www.sec.gov/edgar/browse/?CIK=${encodeURIComponent(stock.ticker)}" target="_blank" rel="noopener">🏛️ SEC EDGAR Filings</a>
-        `;
       }
     }
 
@@ -1181,16 +913,17 @@
       starBtn.textContent = saved ? "★ Saved" : "☆ Save";
     }
 
+    function findStock(sym) { return STOCKS.find(s => s.symbol === sym); }
+
     function renderQuickChips() {
       const combined = [...new Set([...watchlist, ...DEFAULT_QUICK])];
       quickChips.innerHTML = "";
       combined.forEach(sym => {
-        const known = findStockBySymbol(sym);
+        const known = findStock(sym);
         const label = known ? `${known.exchange === "JSE" ? "🇿🇦" : "🇺🇸"} ${known.ticker}` : sym;
-        const isSaved = watchlist.includes(sym);
         const btn = document.createElement("button");
         btn.className = "chip" + (currentStock.symbol === sym ? " active" : "");
-        btn.textContent = (isSaved ? "★ " : "") + label;
+        btn.textContent = (watchlist.includes(sym) ? "★ " : "") + label;
         btn.onclick = () => {
           if (known) selectStock(known);
           else {
@@ -1236,7 +969,7 @@
       if (q.length >= 1) {
         const cleanTicker = q.replace(/^(JSE:|NASDAQ:|NYSE:)/i, "").replace(/[^A-Z0-9.]/g, "");
         if (cleanTicker) {
-          const customEx = marketFilter === "JSE" ? ["JSE"] : marketFilter === "US" ? ["NASDAQ", "NYSE"] : ["JSE", "NASDAQ", "NYSE"];
+          const customEx = marketFilter === "JSE" ? ["JSE"] : marketFilter === "US" ? ["NASDAQ", "NYSE"] : ["NASDAQ", "NYSE", "JSE"];
           customEx.forEach(ex => {
             const sym = `${ex}:${cleanTicker}`;
             if (!matches.some(m => m.symbol === sym)) {
@@ -1246,7 +979,7 @@
               item.innerHTML = `
                 <div class="res-left">
                   <span class="res-ticker">Lookup "${cleanTicker}"</span>
-                  <span class="res-name">Load custom ticker from ${ex}</span>
+                  <span class="res-name">Load from ${ex}</span>
                 </div>
                 <span class="res-exch ${exClass}">${ex}</span>
               `;
@@ -1254,13 +987,7 @@
                 dropdown.classList.remove("open");
                 searchInput.value = "";
                 clearBtn.style.display = "none";
-                selectStock({
-                  symbol: sym,
-                  ticker: cleanTicker,
-                  exchange: ex,
-                  market: ex === "JSE" ? "JSE" : "US",
-                  name: cleanTicker
-                });
+                selectStock({ symbol: sym, ticker: cleanTicker, exchange: ex, market: ex === "JSE" ? "JSE" : "US", name: cleanTicker });
               };
               dropdown.appendChild(item);
             }
@@ -1285,6 +1012,16 @@
       });
     });
 
+    document.querySelectorAll(".seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeStmt = btn.dataset.stmt;
+        if (dataCache.has(currentStock.symbol)) renderLinkedView(dataCache.get(currentStock.symbol));
+        else loadLinkedStatements(currentStock);
+      });
+    });
+
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -1292,7 +1029,7 @@
         btn.classList.add("active");
         activeTab = btn.dataset.tab;
         document.getElementById(`tab-${activeTab}`).classList.add("active");
-        loadTabWidget(activeTab);
+        loadTab(activeTab);
       });
     });
 
@@ -1300,14 +1037,8 @@
       btn.addEventListener("click", () => {
         const newExch = btn.dataset.exch;
         const newSym = `${newExch}:${currentStock.ticker}`;
-        const known = findStockBySymbol(newSym);
-        selectStock(known || {
-          symbol: newSym,
-          ticker: currentStock.ticker,
-          exchange: newExch,
-          market: newExch === "JSE" ? "JSE" : "US",
-          name: currentStock.ticker
-        });
+        const known = findStock(newSym);
+        selectStock(known || { symbol: newSym, ticker: currentStock.ticker, exchange: newExch, market: newExch === "JSE" ? "JSE" : "US", name: currentStock.ticker });
       });
     });
 
