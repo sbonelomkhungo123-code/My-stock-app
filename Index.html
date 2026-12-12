@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="JSE & US Stocks" />
+  <title>JSE & US Stock Financials</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310b981'/%3E%3Cpath d='M14 44 L26 30 L36 36 L50 18' stroke='white' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='50' cy='18' r='4' fill='white'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --surface: #131a2a;
+      --surface-2: #1b2438;
+      --border: #26324a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --blue: #3b82f6;
+      --gold: #f59e0b;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 32px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 15, 25, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .market-badges {
+      display: flex;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .badge {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .search-wrap {
+      position: relative;
+    }
+
+    .search-input-box {
+      display: flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0 12px;
+      transition: border-color 0.2s;
+    }
+
+    .search-input-box:focus-within {
+      border-color: var(--accent);
+    }
+
+    .search-input-box input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 15px;
+      padding: 11px 8px;
+    }
+
+    .clear-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 18px;
+      padding: 4px 6px;
+      cursor: pointer;
+      display: none;
+    }
+
+    .filter-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 9px;
+    }
+
+    .filter-pill {
+      flex: 1;
+      text-align: center;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .filter-pill.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .dropdown {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 6px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      max-height: 60vh;
+      overflow-y: auto;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      display: none;
+      z-index: 60;
+    }
+
+    .dropdown.open { display: block; }
+
+    .result-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .result-item:last-child { border-bottom: none; }
+    .result-item:active { background: var(--surface-2); }
+
+    .res-left { display: flex; flex-direction: column; gap: 2px; }
+    .res-ticker { font-weight: 700; font-size: 14px; }
+    .res-name { font-size: 12px; color: var(--muted); }
+    .res-exch {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .res-exch.jse { color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
+    .res-exch.us { color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.35); }
+
+    main {
+      padding: 12px 14px;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    .section-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 4px 0 8px;
+      font-weight: 700;
+    }
+
+    .chips-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .chips-scroll::-webkit-scrollbar { display: none; }
+
+    .chip {
+      white-space: nowrap;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--accent);
+      color: #052e16;
+      border-color: var(--accent);
+    }
+
+    .stock-header-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 8px;
+    }
+
+    .stock-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .stock-name { font-size: 18px; font-weight: 700; margin: 0; }
+    .stock-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .star-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .star-btn.saved {
+      color: var(--gold);
+      border-color: rgba(245, 158, 11, 0.5);
+      background: rgba(245, 158, 11, 0.1);
+    }
+
+    .exch-switcher {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .exch-switcher span { font-size: 11px; color: var(--muted); }
+    .exch-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .exch-btn.active {
+      border-color: var(--blue);
+      color: #93c5fd;
+    }
+
+    .widget-box {
+      margin-top: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      padding: 6px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 12px;
+      background: var(--surface);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 6px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .deep-links-card {
+      margin-top: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .deep-links-card h3 {
+      margin: 0 0 6px;
+      font-size: 14px;
+    }
+
+    .deep-links-card p {
+      margin: 0 0 12px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .link-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .ext-link {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 11px 10px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .ext-link.full { grid-column: 1 / -1; background: var(--accent-soft); border-color: var(--accent); color: #6ee7b7; }
+    .ext-link:active { opacity: 0.75; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand-row">
+      <div class="brand-title">📈 Stock Financials</div>
+      <div class="market-badges">
+        <span class="badge">🇿🇦 JSE</span>
+        <span class="badge">🇺🇸 USA</span>
+      </div>
+    </div>
+
+    <div class="search-wrap" id="searchWrap">
+      <div class="search-input-box">
+        <span>🔍</span>
+        <input id="searchInput" type="text" placeholder="Search ticker or name (e.g. SBK, Naspers, AAPL)..." autocomplete="off" />
+        <button id="clearBtn" class="clear-btn" aria-label="Clear">✕</button>
+      </div>
+
+      <div class="filter-row">
+        <button class="filter-pill active" data-market="ALL">All Markets</button>
+        <button class="filter-pill" data-market="JSE">🇿🇦 JSE Only</button>
+        <button class="filter-pill" data-market="US">🇺🇸 USA Only</button>
+      </div>
+
+      <div id="dropdown" class="dropdown"></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="section-label" id="chipsLabel">Watchlist & Popular Stocks</div>
+    <div class="chips-scroll" id="quickChips"></div>
+
+    <div class="stock-header-card">
+      <div class="stock-top">
+        <div>
+          <h1 class="stock-name" id="stockName">Standard Bank Group</h1>
+          <div class="stock-sub" id="stockSub">JSE:SBK • South Africa</div>
+        </div>
+        <button class="star-btn" id="starBtn">☆ Save</button>
+      </div>
+
+      <div class="exch-switcher">
+        <span>Exchange:</span>
+        <button class="exch-btn" data-exch="JSE">JSE</button>
+        <button class="exch-btn" data-exch="NASDAQ">NASDAQ</button>
+        <button class="exch-btn" data-exch="NYSE">NYSE</button>
+      </div>
+    </div>
+
+    <div class="widget-box" id="symbolInfoBox"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="financials">📊 Financials</button>
+      <button class="tab-btn" data-tab="chart">📈 Chart</button>
+      <button class="tab-btn" data-tab="profile">🏢 Profile</button>
+    </div>
+
+    <section id="tab-financials" class="tab-panel active">
+      <div class="widget-box" id="financialsBox"></div>
+
+      <div class="deep-links-card">
+        <h3>📑 Full Multi-Year Financial Statements</h3>
+        <p>Want every line item across annual &amp; quarterly reports? Open the full detailed statements for <strong id="linkTickerLabel">JSE:SBK</strong>:</p>
+        <div class="link-grid" id="statementLinks"></div>
+      </div>
+    </section>
+
+    <section id="tab-chart" class="tab-panel">
+      <div class="widget-box" id="chartBox"></div>
+    </section>
+
+    <section id="tab-profile" class="tab-panel">
+      <div class="widget-box" id="profileBox"></div>
+    </section>
+  </main>
+
+  <script>
+    const STOCKS = [
+      // JSE Top & Popular Stocks
+      { symbol: "JSE:NPN", ticker: "NPN", exchange: "JSE", market: "JSE", name: "Naspers Ltd", sector: "Tech & Internet" },
+      { symbol: "JSE:PRX", ticker: "PRX", exchange: "JSE", market: "JSE", name: "Prosus N.V.", sector: "Tech & Internet" },
+      { symbol: "JSE:SBK", ticker: "SBK", exchange: "JSE", market: "JSE", name: "Standard Bank Group", sector: "Banking" },
+      { symbol: "JSE:FSR", ticker: "FSR", exchange: "JSE", market: "JSE", name: "FirstRand Ltd", sector: "Banking" },
+      { symbol: "JSE:CPI", ticker: "CPI", exchange: "JSE", market: "JSE", name: "Capitec Bank Holdings", sector: "Banking" },
+      { symbol: "JSE:ABG", ticker: "ABG", exchange: "JSE", market: "JSE", name: "Absa Group Ltd", sector: "Banking" },
+      { symbol: "JSE:NED", ticker: "NED", exchange: "JSE", market: "JSE", name: "Nedbank Group", sector: "Banking" },
+      { symbol: "JSE:SHP", ticker: "SHP", exchange: "JSE", market: "JSE", name: "Shoprite Holdings", sector: "Retail" },
+      { symbol: "JSE:MTN", ticker: "MTN", exchange: "JSE", market: "JSE", name: "MTN Group Ltd", sector: "Telecoms" },
+      { symbol: "JSE:VOD", ticker: "VOD", exchange: "JSE", market: "JSE", name: "Vodacom Group", sector: "Telecoms" },
+      { symbol: "JSE:SOL", ticker: "SOL", exchange: "JSE", market: "JSE", name: "Sasol Ltd", sector: "Energy & Chemicals" },
+      { symbol: "JSE:BHG", ticker: "BHG", exchange: "JSE", market: "JSE", name: "BHP Group Ltd", sector: "Mining" },
+      { symbol: "JSE:AGL", ticker: "AGL", exchange: "JSE", market: "JSE", name: "Anglo American plc", sector: "Mining" },
+      { symbol: "JSE:CFR", ticker: "CFR", exchange: "JSE", market: "JSE", name: "Richemont", sector: "Luxury Goods" },
+      { symbol: "JSE:BID", ticker: "BID", exchange: "JSE", market: "JSE", name: "Bid Corporation (Bidcorp)", sector: "Foodservice" },
+      { symbol: "JSE:BVT", ticker: "BVT", exchange: "JSE", market: "JSE", name: "Bidvest Group", sector: "Industrial" },
+      { symbol: "JSE:DSY", ticker: "DSY", exchange: "JSE", market: "JSE", name: "Discovery Ltd", sector: "Insurance" },
+      { symbol: "JSE:SLM", ticker: "SLM", exchange: "JSE", market: "JSE", name: "Sanlam Ltd", sector: "Insurance" },
+      { symbol: "JSE:OMU", ticker: "OMU", exchange: "JSE", market: "JSE", name: "Old Mutual Ltd", sector: "Insurance" },
+      { symbol: "JSE:OUT", ticker: "OUT", exchange: "JSE", market: "JSE", name: "OUTsurance Group", sector: "Insurance" },
+      { symbol: "JSE:REM", ticker: "REM", exchange: "JSE", market: "JSE", name: "Remgro Ltd", sector: "Investments" },
+      { symbol: "JSE:WHL", ticker: "WHL", exchange: "JSE", market: "JSE", name: "Woolworths Holdings", sector: "Retail" },
+      { symbol: "JSE:CLS", ticker: "CLS", exchange: "JSE", market: "JSE", name: "Clicks Group", sector: "Pharmacy & Retail" },
+      { symbol: "JSE:MRP", ticker: "MRP", exchange: "JSE", market: "JSE", name: "Mr Price Group", sector: "Retail" },
+      { symbol: "JSE:TFG", ticker: "TFG", exchange: "JSE", market: "JSE", name: "The Foschini Group", sector: "Retail" },
+      { symbol: "JSE:TRU", ticker: "TRU", exchange: "JSE", market: "JSE", name: "Truworths International", sector: "Retail" },
+      { symbol: "JSE:PPH", ticker: "PPH", exchange: "JSE", market: "JSE", name: "Pepkor Holdings", sector: "Retail" },
+      { symbol: "JSE:PIK", ticker: "PIK", exchange: "JSE", market: "JSE", name: "Pick n Pay Stores", sector: "Retail" },
+      { symbol: "JSE:SPP", ticker: "SPP", exchange: "JSE", market: "JSE", name: "The SPAR Group", sector: "Retail" },
+      { symbol: "JSE:TBS", ticker: "TBS", exchange: "JSE", market: "JSE", name: "Tiger Brands", sector: "Consumer Goods" },
+      { symbol: "JSE:AVI", ticker: "AVI", exchange: "JSE", market: "JSE", name: "AVI Ltd", sector: "Consumer Goods" },
+      { symbol: "JSE:GFI", ticker: "GFI", exchange: "JSE", market: "JSE", name: "Gold Fields Ltd", sector: "Gold Mining" },
+      { symbol: "JSE:HAR", ticker: "HAR", exchange: "JSE", market: "JSE", name: "Harmony Gold", sector: "Gold Mining" },
+      { symbol: "JSE:SSW", ticker: "SSW", exchange: "JSE", market: "JSE", name: "Sibanye Stillwater", sector: "Precious Metals" },
+      { symbol: "JSE:IMP", ticker: "IMP", exchange: "JSE", market: "JSE", name: "Impala Platinum", sector: "Platinum Mining" },
+      { symbol: "JSE:KIO", ticker: "KIO", exchange: "JSE", market: "JSE", name: "Kumba Iron Ore", sector: "Mining" },
+      { symbol: "JSE:EXX", ticker: "EXX", exchange: "JSE", market: "JSE", name: "Exxaro Resources", sector: "Mining & Energy" },
+      { symbol: "JSE:TGA", ticker: "TGA", exchange: "JSE", market: "JSE", name: "Thungela Resources", sector: "Energy" },
+      { symbol: "JSE:APN", ticker: "APN", exchange: "JSE", market: "JSE", name: "Aspen Pharmacare", sector: "Healthcare" },
+      { symbol: "JSE:LHC", ticker: "LHC", exchange: "JSE", market: "JSE", name: "Life Healthcare", sector: "Healthcare" },
+      { symbol: "JSE:NTC", ticker: "NTC", exchange: "JSE", market: "JSE", name: "Netcare Ltd", sector: "Healthcare" },
+      { symbol: "JSE:GRT", ticker: "GRT", exchange: "JSE", market: "JSE", name: "Growthpoint Properties", sector: "REIT" },
+      { symbol: "JSE:RDF", ticker: "RDF", exchange: "JSE", market: "JSE", name: "Redefine Properties", sector: "REIT" },
+      { symbol: "JSE:SAP", ticker: "SAP", exchange: "JSE", market: "JSE", name: "Sappi Ltd", sector: "Pulp & Paper" },
+      { symbol: "JSE:JSE", ticker: "JSE", exchange: "JSE", market: "JSE", name: "JSE Ltd", sector: "Financial Exchange" },
+
+      // USA Popular Stocks
+      { symbol: "NASDAQ:AAPL", ticker: "AAPL", exchange: "NASDAQ", market: "US", name: "Apple Inc.", sector: "Technology" },
+      { symbol: "NASDAQ:MSFT", ticker: "MSFT", exchange: "NASDAQ", market: "US", name: "Microsoft Corp.", sector: "Technology" },
+      { symbol: "NASDAQ:NVDA", ticker: "NVDA", exchange: "NASDAQ", market: "US", name: "NVIDIA Corp.", sector: "Semiconductors" },
+      { symbol: "NASDAQ:GOOGL", ticker: "GOOGL", exchange: "NASDAQ", market: "US", name: "Alphabet Inc.", sector: "Technology" },
+      { symbol: "NASDAQ:AMZN", ticker: "AMZN", exchange: "NASDAQ", market: "US", name: "Amazon.com Inc.", sector: "E-Commerce & Cloud" },
+      { symbol: "NASDAQ:META", ticker: "META", exchange: "NASDAQ", market: "US", name: "Meta Platforms", sector: "Technology" },
+      { symbol: "NASDAQ:TSLA", ticker: "TSLA", exchange: "NASDAQ", market: "US", name: "Tesla Inc.", sector: "Automotive & Energy" },
+      { symbol: "NYSE:BRK.B", ticker: "BRK.B", exchange: "NYSE", market: "US", name: "Berkshire Hathaway", sector: "Conglomerate" },
+      { symbol: "NYSE:JPM", ticker: "JPM", exchange: "NYSE", market: "US", name: "JPMorgan Chase", sector: "Banking" },
+      { symbol: "NYSE:V", ticker: "V", exchange: "NYSE", market: "US", name: "Visa Inc.", sector: "Payments" },
+      { symbol: "NYSE:MA", ticker: "MA", exchange: "NYSE", market: "US", name: "Mastercard Inc.", sector: "Payments" },
+      { symbol: "NYSE:WMT", ticker: "WMT", exchange: "NYSE", market: "US", name: "Walmart Inc.", sector: "Retail" },
+      { symbol: "NASDAQ:COST", ticker: "COST", exchange: "NASDAQ", market: "US", name: "Costco Wholesale", sector: "Retail" },
+      { symbol: "NYSE:KO", ticker: "KO", exchange: "NYSE", market: "US", name: "The Coca-Cola Co.", sector: "Beverages" },
+      { symbol: "NASDAQ:PEP", ticker: "PEP", exchange: "NASDAQ", market: "US", name: "PepsiCo Inc.", sector: "Beverages & Snacks" },
+      { symbol: "NYSE:JNJ", ticker: "JNJ", exchange: "NYSE", market: "US", name: "Johnson & Johnson", sector: "Healthcare" },
+      { symbol: "NYSE:LLY", ticker: "LLY", exchange: "NYSE", market: "US", name: "Eli Lilly & Co.", sector: "Pharmaceuticals" },
+      { symbol: "NYSE:UNH", ticker: "UNH", exchange: "NYSE", market: "US", name: "UnitedHealth Group", sector: "Healthcare" },
+      { symbol: "NASDAQ:NFLX", ticker: "NFLX", exchange: "NASDAQ", market: "US", name: "Netflix Inc.", sector: "Entertainment" },
+      { symbol: "NASDAQ:AMD", ticker: "AMD", exchange: "NASDAQ", market: "US", name: "Advanced Micro Devices", sector: "Semiconductors" },
+      { symbol: "NASDAQ:AVGO", ticker: "AVGO", exchange: "NASDAQ", market: "US", name: "Broadcom Inc.", sector: "Semiconductors" },
+      { symbol: "NYSE:ORCL", ticker: "ORCL", exchange: "NYSE", market: "US", name: "Oracle Corp.", sector: "Software" },
+      { symbol: "NYSE:CRM", ticker: "CRM", exchange: "NYSE", market: "US", name: "Salesforce Inc.", sector: "Software" },
+      { symbol: "NASDAQ:ADBE", ticker: "ADBE", exchange: "NASDAQ", market: "US", name: "Adobe Inc.", sector: "Software" },
+      { symbol: "NASDAQ:PLTR", ticker: "PLTR", exchange: "NASDAQ", market: "US", name: "Palantir Technologies", sector: "AI & Software" },
+      { symbol: "NYSE:XOM", ticker: "XOM", exchange: "NYSE", market: "US", name: "Exxon Mobil Corp.", sector: "Energy" },
+      { symbol: "NYSE:CVX", ticker: "CVX", exchange: "NYSE", market: "US", name: "Chevron Corp.", sector: "Energy" },
+      { symbol: "NYSE:UBER", ticker: "UBER", exchange: "NYSE", market: "US", name: "Uber Technologies", sector: "Mobility" },
+      { symbol: "NYSE:DIS", ticker: "DIS", exchange: "NYSE", market: "US", name: "Walt Disney Co.", sector: "Entertainment" },
+      { symbol: "NYSE:NKE", ticker: "NKE", exchange: "NYSE", market: "US", name: "NIKE Inc.", sector: "Apparel" },
+      { symbol: "NYSE:MCD", ticker: "MCD", exchange: "NYSE", market: "US", name: "McDonald's Corp.", sector: "Restaurants" },
+      { symbol: "NASDAQ:SBUX", ticker: "SBUX", exchange: "NASDAQ", market: "US", name: "Starbucks Corp.", sector: "Restaurants" },
+      { symbol: "NASDAQ:PYPL", ticker: "PYPL", exchange: "NASDAQ", market: "US", name: "PayPal Holdings", sector: "Fintech" },
+      { symbol: "NASDAQ:INTC", ticker: "INTC", exchange: "NASDAQ", market: "US", name: "Intel Corp.", sector: "Semiconductors" }
+    ];
+
+    const DEFAULT_QUICK = ["JSE:SBK", "JSE:NPN", "JSE:FSR", "JSE:SOL", "NASDAQ:AAPL", "NASDAQ:NVDA", "NASDAQ:TSLA", "NYSE:BRK.B"];
+
+    function safeGetStorage(key, fallback) {
+      try {
+        const val = localStorage.getItem(key);
+        return val ? JSON.parse(val) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeSetStorage(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch (e) {}
+    }
+
+    let watchlist = safeGetStorage("stock_watchlist_v1", ["JSE:SBK", "JSE:NPN", "NASDAQ:AAPL"]);
+    let currentStock = safeGetStorage("last_stock_v1", STOCKS[2]); // Default JSE:SBK
+    let marketFilter = "ALL";
+    let activeTab = "financials";
+    let loadedTabsForSymbol = {};
+
+    const searchInput = document.getElementById("searchInput");
+    const clearBtn = document.getElementById("clearBtn");
+    const dropdown = document.getElementById("dropdown");
+    const searchWrap = document.getElementById("searchWrap");
+    const quickChips = document.getElementById("quickChips");
+    const starBtn = document.getElementById("starBtn");
+
+    function mountTradingViewWidget(containerEl, scriptUrl, config) {
+      containerEl.innerHTML = "";
+      const wrapper = document.createElement("div");
+      wrapper.className = "tradingview-widget-container";
+      const widgetDiv = document.createElement("div");
+      widgetDiv.className = "tradingview-widget-container__widget";
+      wrapper.appendChild(widgetDiv);
+
+      const script = document.createElement("script");
+      script.type = "text/javascript";
+      script.src = scriptUrl;
+      script.async = true;
+      script.textContent = JSON.stringify(config);
+      wrapper.appendChild(script);
+      containerEl.appendChild(wrapper);
+    }
+
+    function findStockBySymbol(sym) {
+      return STOCKS.find(s => s.symbol === sym);
+    }
+
+    function selectStock(stock) {
+      currentStock = stock;
+      safeSetStorage("last_stock_v1", stock);
+      loadedTabsForSymbol = {};
+
+      document.getElementById("stockName").textContent = stock.name || stock.ticker;
+      const countryLabel = stock.exchange === "JSE" ? "South Africa (JSE)" : `USA (${stock.exchange})`;
+      document.getElementById("stockSub").textContent = `${stock.symbol} • ${countryLabel}`;
+      document.getElementById("linkTickerLabel").textContent = stock.symbol;
+
+      document.querySelectorAll(".exch-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.exch === stock.exchange);
+      });
+
+      updateStarButton();
+      renderQuickChips();
+      renderStatementLinks(stock);
+
+      mountTradingViewWidget(
+        document.getElementById("symbolInfoBox"),
+        "https://s3.tradingview.com/external-embedding/embed-widget-symbol-info.js",
+        {
+          symbol: stock.symbol,
+          width: "100%",
+          locale: "en",
+          colorTheme: "dark",
+          isTransparent: true
+        }
+      );
+
+      loadTabWidget(activeTab);
+    }
+
+    function loadTabWidget(tab) {
+      const sym = currentStock.symbol;
+      if (loadedTabsForSymbol[tab] === sym) return;
+      loadedTabsForSymbol[tab] = sym;
+
+      if (tab === "financials") {
+        mountTradingViewWidget(
+          document.getElementById("financialsBox"),
+          "https://s3.tradingview.com/external-embedding/embed-widget-financials.js",
+          {
+            isTransparent: true,
+            largeChartUrl: "",
+            displayMode: "regular",
+            width: "100%",
+            height: 760,
+            colorTheme: "dark",
+            symbol: sym,
+            locale: "en"
+          }
+        );
+      } else if (tab === "chart") {
+        mountTradingViewWidget(
+          document.getElementById("chartBox"),
+          "https://s3.tradingview.com/external-embedding/embed-widget-symbol-overview.js",
+          {
+            symbols: [[currentStock.name || currentStock.ticker, `${sym}|12M`]],
+            chartOnly: false,
+            width: "100%",
+            height: 410,
+            locale: "en",
+            colorTheme: "dark",
+            autosize: false,
+            showVolume: true,
+            showMA: false,
+            hideDateRanges: false,
+            hideMarketStatus: false,
+            hideSymbolLogo: false,
+            scalePosition: "right",
+            scaleMode: "Normal",
+            fontFamily: "-apple-system, BlinkMacSystemFont, Roboto, sans-serif",
+            fontSize: "11",
+            noTimeScale: false,
+            valuesTracking: "1",
+            changeMode: "price-and-percent",
+            chartType: "area",
+            isTransparent: true
+          }
+        );
+      } else if (tab === "profile") {
+        mountTradingViewWidget(
+          document.getElementById("profileBox"),
+          "https://s3.tradingview.com/external-embedding/embed-widget-symbol-profile.js",
+          {
+            width: "100%",
+            height: 460,
+            isTransparent: true,
+            colorTheme: "dark",
+            symbol: sym,
+            locale: "en"
+          }
+        );
+      }
+    }
+
+    function renderStatementLinks(stock) {
+      const tvSym = stock.symbol.replace(":", "-");
+      const yahooTicker = stock.exchange === "JSE" ? `${stock.ticker}.JO` : stock.ticker.replace(".", "-");
+      const filingsUrl = stock.exchange === "JSE"
+        ? `https://www.sharedata.co.za/v2/Scripts/Home.aspx?c=${encodeURIComponent(stock.ticker)}`
+        : `https://www.sec.gov/edgar/browse/?CIK=${encodeURIComponent(stock.ticker)}`;
+      const filingsLabel = stock.exchange === "JSE" ? "🇿🇦 ShareData / JSE Info" : "🇺🇸 SEC EDGAR Filings";
+
+      document.getElementById("statementLinks").innerHTML = `
+        <a class="ext-link" href="https://www.tradingview.com/symbols/${tvSym}/financials-income-statement/" target="_blank" rel="noopener">📄 Income Statement</a>
+        <a class="ext-link" href="https://www.tradingview.com/symbols/${tvSym}/financials-balance-sheet/" target="_blank" rel="noopener">⚖️ Balance Sheet</a>
+        <a class="ext-link" href="https://www.tradingview.com/symbols/${tvSym}/financials-cash-flow/" target="_blank" rel="noopener">💵 Cash Flow</a>
+        <a class="ext-link" href="${filingsUrl}" target="_blank" rel="noopener">${filingsLabel}</a>
+        <a class="ext-link full" href="https://finance.yahoo.com/quote/${encodeURIComponent(yahooTicker)}/financials/" target="_blank" rel="noopener">📊 Open Full Tables on Yahoo Finance (${yahooTicker})</a>
+      `;
+    }
+
+    function updateStarButton() {
+      const saved = watchlist.includes(currentStock.symbol);
+      starBtn.classList.toggle("saved", saved);
+      starBtn.textContent = saved ? "★ Saved" : "☆ Save";
+    }
+
+    function renderQuickChips() {
+      const combined = [...new Set([...watchlist, ...DEFAULT_QUICK])];
+      quickChips.innerHTML = "";
+      combined.forEach(sym => {
+        const known = findStockBySymbol(sym);
+        const label = known ? `${known.exchange === "JSE" ? "🇿🇦" : "🇺🇸"} ${known.ticker}` : sym;
+        const isSaved = watchlist.includes(sym);
+        const btn = document.createElement("button");
+        btn.className = "chip" + (currentStock.symbol === sym ? " active" : "");
+        btn.textContent = (isSaved ? "★ " : "") + label;
+        btn.onclick = () => {
+          if (known) {
+            selectStock(known);
+          } else {
+            const [exch, tick] = sym.split(":");
+            selectStock({ symbol: sym, ticker: tick, exchange: exch, market: exch === "JSE" ? "JSE" : "US", name: tick });
+          }
+        };
+        quickChips.appendChild(btn);
+      });
+    }
+
+    function renderDropdown(query) {
+      const q = query.trim().toUpperCase();
+      clearBtn.style.display = q ? "block" : "none";
+
+      let matches = STOCKS.filter(s => {
+        if (marketFilter !== "ALL" && s.market !== marketFilter) return false;
+        if (!q) return true;
+        return s.ticker.includes(q) || s.name.toUpperCase().includes(q) || s.symbol.includes(q);
+      });
+
+      matches = matches.slice(0, 15);
+      dropdown.innerHTML = "";
+
+      matches.forEach(s => {
+        const item = document.createElement("div");
+        item.className = "result-item";
+        const exClass = s.exchange === "JSE" ? "jse" : "us";
+        item.innerHTML = `
+          <div class="res-left">
+            <span class="res-ticker">${s.ticker}</span>
+            <span class="res-name">${s.name} • ${s.sector}</span>
+          </div>
+          <span class="res-exch ${exClass}">${s.exchange}</span>
+        `;
+        item.onclick = () => {
+          dropdown.classList.remove("open");
+          searchInput.value = "";
+          clearBtn.style.display = "none";
+          selectStock(s);
+        };
+        dropdown.appendChild(item);
+      });
+
+      // Allow loading ANY custom ticker not in the quick list
+      if (q.length >= 1) {
+        const cleanTicker = q.replace(/^(JSE:|NASDAQ:|NYSE:)/i, "").replace(/[^A-Z0-9.]/g, "");
+        if (cleanTicker) {
+          const customExchanges = marketFilter === "JSE"
+            ? ["JSE"]
+            : marketFilter === "US"
+              ? ["NASDAQ", "NYSE"]
+              : ["JSE", "NASDAQ", "NYSE"];
+
+          customExchanges.forEach(ex => {
+            const sym = `${ex}:${cleanTicker}`;
+            if (!matches.some(m => m.symbol === sym)) {
+              const item = document.createElement("div");
+              item.className = "result-item";
+              const exClass = ex === "JSE" ? "jse" : "us";
+              item.innerHTML = `
+                <div class="res-left">
+                  <span class="res-ticker">Lookup "${cleanTicker}"</span>
+                  <span class="res-name">Load custom ticker from ${ex}</span>
+                </div>
+                <span class="res-exch ${exClass}">${ex}</span>
+              `;
+              item.onclick = () => {
+                dropdown.classList.remove("open");
+                searchInput.value = "";
+                clearBtn.style.display = "none";
+                selectStock({
+                  symbol: sym,
+                  ticker: cleanTicker,
+                  exchange: ex,
+                  market: ex === "JSE" ? "JSE" : "US",
+                  name: cleanTicker
+                });
+              };
+              dropdown.appendChild(item);
+            }
+          });
+        }
+      }
+
+      dropdown.classList.toggle("open", dropdown.children.length > 0);
+    }
+
+    searchInput.addEventListener("focus", () => renderDropdown(searchInput.value));
+    searchInput.addEventListener("input", () => renderDropdown(searchInput.value));
+
+    clearBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      renderDropdown("");
+      searchInput.focus();
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!searchWrap.contains(e.target)) {
+        dropdown.classList.remove("open");
+      }
+    });
+
+    document.querySelectorAll(".filter-pill").forEach(pill => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll(".filter-pill").forEach(p => p.classList.remove("active"));
+        pill.classList.add("active");
+        marketFilter = pill.dataset.market;
+        renderDropdown(searchInput.value);
+      });
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        activeTab = btn.dataset.tab;
+        document.getElementById(`tab-${activeTab}`).classList.add("active");
+        loadTabWidget(activeTab);
+      });
+    });
+
+    document.querySelectorAll(".exch-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const newExch = btn.dataset.exch;
+        const newSym = `${newExch}:${currentStock.ticker}`;
+        const known = findStockBySymbol(newSym);
+        selectStock(known || {
+          symbol: newSym,
+          ticker: currentStock.ticker,
+          exchange: newExch,
+          market: newExch === "JSE" ? "JSE" : "US",
+          name: currentStock.ticker
+        });
+      });
+    });
+
+    starBtn.addEventListener("click", () => {
+      const idx = watchlist.indexOf(currentStock.symbol);
+      if (idx >= 0) {
+        watchlist.splice(idx, 1);
+      } else {
+        watchlist.unshift(currentStock.symbol);
+      }
+      safeSetStorage("stock_watchlist_v1", watchlist);
+      updateStarButton();
+      renderQuickChips();
+    });
+
+    // Initialize
+    selectStock(currentStock);
+  </script>
+</body>
+</html>
