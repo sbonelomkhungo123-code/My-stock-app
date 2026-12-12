@@ -1,3 +1,5 @@
+import csv
+import io
 import json
 import math
 import os
@@ -14,35 +16,13 @@ SEC_HEADERS = {
     "Accept": "application/json",
 }
 
-US_STOCKS = [
-    ("NASDAQ:AAPL", "AAPL", "Apple Inc."),
-    ("NASDAQ:MSFT", "MSFT", "Microsoft Corp."),
-    ("NASDAQ:NVDA", "NVDA", "NVIDIA Corp."),
-    ("NASDAQ:GOOGL", "GOOGL", "Alphabet Inc."),
-    ("NASDAQ:AMZN", "AMZN", "Amazon.com Inc."),
-    ("NASDAQ:META", "META", "Meta Platforms"),
-    ("NASDAQ:TSLA", "TSLA", "Tesla Inc."),
-    ("NYSE:BRK.B", "BRK-B", "Berkshire Hathaway"),
-    ("NYSE:JPM", "JPM", "JPMorgan Chase"),
-    ("NYSE:V", "V", "Visa Inc."),
-    ("NYSE:MA", "MA", "Mastercard Inc."),
-    ("NYSE:WMT", "WMT", "Walmart Inc."),
-    ("NASDAQ:COST", "COST", "Costco Wholesale"),
-    ("NYSE:KO", "KO", "The Coca-Cola Co."),
-    ("NASDAQ:PEP", "PEP", "PepsiCo Inc."),
-    ("NYSE:JNJ", "JNJ", "Johnson & Johnson"),
-    ("NYSE:LLY", "LLY", "Eli Lilly & Co."),
-    ("NYSE:UNH", "UNH", "UnitedHealth Group"),
-    ("NASDAQ:NFLX", "NFLX", "Netflix Inc."),
-    ("NASDAQ:AMD", "AMD", "Advanced Micro Devices"),
-    ("NASDAQ:AVGO", "AVGO", "Broadcom Inc."),
-    ("NYSE:ORCL", "ORCL", "Oracle Corp."),
-    ("NYSE:CRM", "CRM", "Salesforce Inc."),
-    ("NASDAQ:ADBE", "ADBE", "Adobe Inc."),
-    ("NASDAQ:PLTR", "PLTR", "Palantir Technologies"),
-    ("NYSE:XOM", "XOM", "Exxon Mobil Corp."),
-    ("NYSE:NKE", "NKE", "NIKE Inc."),
-    ("NYSE:MCD", "MCD", "McDonald's Corp."),
+EXTRA_US_TICKERS = [
+    "PLTR", "NFLX", "AMD", "AVGO", "ADBE", "CRM", "INTC", "QCOM", "MU", "ARM",
+    "SHOP", "SNOW", "CRWD", "DDOG", "NET", "MDB", "ZS", "PANW", "FTNT", "MRVL",
+    "ASML", "TSM", "BABA", "PDD", "JD", "MELI", "NU", "SE", "GRAB", "SPOT",
+    "UBER", "ABNB", "COIN", "HOOD", "SOFI", "AFRM", "PYPL", "SQ", "RIVN", "LCID",
+    "RKLB", "ASTS", "MSTR", "GME", "RDDT", "DKNG", "ROKU", "SNAP", "PINS", "ZM",
+    "LLY", "NVO", "MRNA", "ISRG", "BRK-B", "JPM", "BAC", "GS", "MS", "V", "MA"
 ]
 
 JSE_STOCKS = [
@@ -97,19 +77,30 @@ SEC_TAGS = {
         "eps": ("duration", "USD/shares", False, ["EarningsPerShareDiluted", "EarningsPerShareBasic"]),
     },
     "balance": {
-        "assets": ("instant", "USD", False, ["Assets"]),
         "cash": ("instant", "USD", False, [
             "CashAndCashEquivalentsAtCarryingValue",
-            "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
+            "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash"
         ]),
+        "stInvestments": ("instant", "USD", False, [
+            "ShortTermInvestments", "MarketableSecuritiesCurrent",
+            "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
+            "AvailableForSaleSecuritiesCurrent", "HeldToMaturitySecuritiesCurrent",
+            "OtherShortTermInvestments"
+        ]),
+        "cashAndStInvCombined": ("instant", "USD", False, ["CashCashEquivalentsAndShortTermInvestments"]),
+        "assets": ("instant", "USD", False, ["Assets"]),
         "liabilities": ("instant", "USD", False, ["Liabilities"]),
-        "debt": ("instant", "USD", False, [
-            "LongTermDebtNoncurrent", "LongTermDebt", "LongTermDebtAndCapitalLeaseObligations"
-        ]),
         "equity": ("instant", "USD", False, [
             "StockholdersEquity",
             "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
         ]),
+        "ltDebt": ("instant", "USD", False, [
+            "LongTermDebtNoncurrent", "LongTermDebt", "LongTermDebtAndCapitalLeaseObligations"
+        ]),
+        "stDebt": ("instant", "USD", False, [
+            "ShortTermBorrowings", "DebtCurrent", "LongTermDebtCurrent", "CommercialPaper"
+        ]),
+        "totalDebtAlt": ("instant", "USD", False, ["DebtAndCapitalLeaseObligations"]),
     },
     "cashflow": {
         "ocf": ("duration", "USD", False, [
@@ -141,7 +132,7 @@ def adj_fiscal_year(date_str):
     return str(datetime.fromtimestamp(dt.timestamp() - 10 * 86400, tz=timezone.utc).year)
 
 
-def extract_sec_series(facts, kind, unit, use_abs, tag_list):
+def extract_sec_series(facts, ns_prefix, kind, unit, use_abs, tag_list):
     by_yr = {}
     for p, tag in enumerate(tag_list):
         node = facts.get(tag)
@@ -174,49 +165,147 @@ def extract_sec_series(facts, kind, unit, use_abs, tag_list):
             filed = item.get("filed", "")
             prev = by_yr.get(yr)
             if not prev or p < prev[1] or (p == prev[1] and filed > prev[2]):
-                by_yr[yr] = (abs(val) if use_abs else val, p, filed)
-    return {yr: data[0] for yr, data in by_yr.items()}
+                by_yr[yr] = (abs(val) if use_abs else val, p, filed, end[:10], f"{ns_prefix}:{tag}")
+    series = {yr: d[0] for yr, d in by_yr.items()}
+    ends = {yr: d[3] for yr, d in by_yr.items()}
+    tags_used = {yr: d[4] for yr, d in by_yr.items()}
+    return series, ends, tags_used
 
 
-def fetch_sec_cik_map():
-    r = requests.get("https://www.sec.gov/files/company_tickers.json", headers=SEC_HEADERS, timeout=30)
+def fetch_sec_directory():
+    r = requests.get("https://www.sec.gov/files/company_tickers_exchange.json", headers=SEC_HEADERS, timeout=30)
     r.raise_for_status()
     raw = r.json()
-    return {str(v["ticker"]).upper(): str(v["cik_str"]).zfill(10) for v in raw.values()}
+    fields = raw.get("fields", [])
+    idx_cik = fields.index("cik")
+    idx_name = fields.index("name")
+    idx_tick = fields.index("ticker")
+    idx_exch = fields.index("exchange")
+
+    directory = {}
+    for row in raw.get("data", []):
+        tick = str(row[idx_tick] or "").strip().upper()
+        if not tick:
+            continue
+        exch_raw = str(row[idx_exch] or "").strip()
+        exch = "NASDAQ" if "NASDAQ" in exch_raw.upper() else (
+            "NYSE" if exch_raw.upper() == "NYSE" else (
+                "AMEX" if "NYSE" in exch_raw.upper() else (exch_raw.upper() or "US")
+            )
+        )
+        directory[tick] = {
+            "cik": str(row[idx_cik]).zfill(10),
+            "name": str(row[idx_name] or tick).strip(),
+            "ticker": tick,
+            "exchange": exch,
+        }
+    return directory
 
 
-def fetch_us_sec(symbol, sec_ticker, name, cik_map):
-    cik = cik_map.get(sec_ticker.upper())
-    if not cik:
-        return None
-    time.sleep(0.16)
+def fetch_sp500_tickers():
+    try:
+        r = requests.get(
+            "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv",
+            timeout=25,
+        )
+        r.raise_for_status()
+        reader = csv.DictReader(io.StringIO(r.text))
+        return [(row["Symbol"].strip().upper().replace(".", "-"), row["Security"].strip()) for row in reader if row.get("Symbol")]
+    except Exception as e:
+        print("SP500 list error:", e)
+        return []
+
+
+def fetch_us_sec(tick, name, cik):
+    time.sleep(0.14)
     url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
-    r = requests.get(url, headers=SEC_HEADERS, timeout=40)
+    r = requests.get(url, headers=SEC_HEADERS, timeout=35)
     if r.status_code != 200:
         return None
     data = r.json()
-    facts = data.get("facts", {}).get("us-gaap") or data.get("facts", {}).get("ifrs-full") or {}
-    if not facts:
+    all_facts = data.get("facts", {})
+    ns = "us-gaap" if all_facts.get("us-gaap") else ("ifrs-full" if all_facts.get("ifrs-full") else None)
+    if not ns:
         return None
+    facts = all_facts[ns]
 
     out = {
-        "symbol": symbol,
-        "ticker": symbol.split(":")[1],
+        "symbol": f"US:{tick}",
+        "ticker": tick,
         "name": name,
-        "source": "SEC EDGAR (10-K)",
+        "source": "SEC EDGAR (10-K XBRL)",
         "cik": cik,
         "currency": "USD",
-        "updated": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "retrieved": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "periodEnds": {},
+        "tags": {},
         "income": {},
         "balance": {},
         "cashflow": {},
     }
+
     years = set()
+    raw_bal = {}
     for stmt, metrics in SEC_TAGS.items():
         for mkey, (kind, unit, use_abs, tags) in metrics.items():
-            series = extract_sec_series(facts, kind, unit, use_abs, tags)
-            out[stmt][mkey] = series
+            series, ends, tags_used = extract_sec_series(facts, ns, kind, unit, use_abs, tags)
+            for y, e in ends.items():
+                out["periodEnds"].setdefault(y, e)
+            if stmt == "balance":
+                raw_bal[mkey] = (series, tags_used)
+            else:
+                out[stmt][mkey] = series
+                if tags_used:
+                    latest_y = max(tags_used.keys())
+                    out["tags"][mkey] = tags_used[latest_y]
             years.update(series.keys())
+
+    # Assemble the 7 clean Balance Sheet lines
+    for bkey in ("cash", "stInvestments", "assets", "liabilities", "equity"):
+        s, tu = raw_bal.get(bkey, ({}, {}))
+        out["balance"][bkey] = s
+        if tu:
+            out["tags"][bkey] = tu[max(tu.keys())]
+
+    # Cash + Short-term investments
+    cash_st = {}
+    comb_s, comb_tu = raw_bal.get("cashAndStInvCombined", ({}, {}))
+    for y in years:
+        c = out["balance"]["cash"].get(y)
+        sti = out["balance"]["stInvestments"].get(y)
+        if c is not None and sti is not None:
+            cash_st[y] = c + sti
+            out["tags"].setdefault("cashAndStInv", "Computed: Cash + Short-Term Investments")
+        elif comb_s.get(y) is not None:
+            cash_st[y] = comb_s[y]
+            out["tags"].setdefault("cashAndStInv", comb_tu.get(y, "us-gaap:CashCashEquivalentsAndShortTermInvestments"))
+        elif c is not None:
+            cash_st[y] = c
+            out["tags"].setdefault("cashAndStInv", out["tags"].get("cash", ""))
+    out["balance"]["cashAndStInv"] = cash_st
+
+    # Liabilities fallback: Assets - Equity if Liabilities tag omitted
+    for y in years:
+        if out["balance"]["liabilities"].get(y) is None:
+            a = out["balance"]["assets"].get(y)
+            eq = out["balance"]["equity"].get(y)
+            if a is not None and eq is not None:
+                out["balance"]["liabilities"][y] = a - eq
+                out["tags"].setdefault("liabilities", "Computed: Total Assets - Stockholders Equity")
+
+    # Total Debt = Long-Term Debt + Short-Term Debt (or alt)
+    debt = {}
+    lt_s, lt_tu = raw_bal.get("ltDebt", ({}, {}))
+    st_s, st_tu = raw_bal.get("stDebt", ({}, {}))
+    alt_s, alt_tu = raw_bal.get("totalDebtAlt", ({}, {}))
+    for y in years:
+        if alt_s.get(y) is not None:
+            debt[y] = alt_s[y]
+            out["tags"].setdefault("debt", alt_tu.get(y, "Total Debt"))
+        elif lt_s.get(y) is not None or st_s.get(y) is not None:
+            debt[y] = (lt_s.get(y) or 0.0) + (st_s.get(y) or 0.0)
+            out["tags"].setdefault("debt", f"{lt_tu.get(y, 'LongTermDebt')} + {st_tu.get(y, 'ShortTermDebt')}")
+    out["balance"]["debt"] = debt
 
     # Free Cash Flow = Operating CF - CapEx
     fcf = {}
@@ -226,25 +315,32 @@ def fetch_us_sec(symbol, sec_ticker, name, cik_map):
         if ocf is not None and capex is not None:
             fcf[y] = ocf - capex
     out["cashflow"]["fcf"] = fcf
+    out["tags"]["fcf"] = "Computed: Operating Cash Flow - CapEx"
+
     out["years"] = sorted(years)[-20:]
     return out if out["years"] else None
 
 
 def extract_yf_row(df, candidates, use_abs=False):
     out = {}
+    used_name = None
+    ends = {}
     if df is None or df.empty:
-        return out
+        return out, ends, used_name
     for row_name in candidates:
         if row_name in df.index:
             row = df.loc[row_name]
             for col, val in row.items():
                 v = clean_num(val)
                 if v is not None:
-                    yr = str(col)[:4]
+                    dstr = str(col)[:10]
+                    yr = dstr[:4]
                     out[yr] = abs(v) if use_abs else v
+                    ends[yr] = dstr
             if out:
-                return out
-    return out
+                used_name = f"Yahoo Finance ({row_name})"
+                return out, ends, used_name
+    return out, ends, used_name
 
 
 def fetch_yfinance(symbol, yf_ticker, name, default_currency="USD", source_label="Yahoo Finance"):
@@ -256,35 +352,61 @@ def fetch_yfinance(symbol, yf_ticker, name, default_currency="USD", source_label
     except Exception:
         pass
 
-    inc = t.income_stmt
-    bal = t.balance_sheet
-    cf = t.cashflow
+    inc, bal, cf = t.income_stmt, t.balance_sheet, t.cashflow
+    period_ends = {}
+    tags = {}
+
+    def grab(df, key, cands, use_abs=False):
+        s, ends, uname = extract_yf_row(df, cands, use_abs)
+        for y, e in ends.items():
+            period_ends.setdefault(y, e)
+        if uname:
+            tags[key] = uname
+        return s
+
+    cash = grab(bal, "cash", ["Cash And Cash Equivalents"])
+    st_inv = grab(bal, "stInvestments", ["Other Short Term Investments"])
+    comb_cash = grab(bal, "cashAndStInv", ["Cash Cash Equivalents And Short Term Investments"])
+
+    # Derive short-term investments if combined & cash are present
+    all_bal_yrs = set(cash.keys()) | set(comb_cash.keys()) | set(st_inv.keys())
+    for y in all_bal_yrs:
+        if st_inv.get(y) is None and comb_cash.get(y) is not None and cash.get(y) is not None:
+            st_inv[y] = max(0.0, comb_cash[y] - cash[y])
+            tags.setdefault("stInvestments", "Computed: Combined Cash & ST Inv - Cash")
+        if comb_cash.get(y) is None and cash.get(y) is not None:
+            comb_cash[y] = cash[y] + (st_inv.get(y) or 0.0)
+            tags.setdefault("cashAndStInv", "Computed: Cash + Short-Term Investments")
 
     out = {
         "symbol": symbol,
-        "ticker": symbol.split(":")[1],
+        "ticker": yf_ticker.replace(".JO", ""),
         "name": name,
         "source": source_label,
         "currency": currency,
-        "updated": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "retrieved": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "periodEnds": period_ends,
+        "tags": tags,
         "income": {
-            "revenue": extract_yf_row(inc, ["Total Revenue", "Operating Revenue"]),
-            "grossProfit": extract_yf_row(inc, ["Gross Profit"]),
-            "opInc": extract_yf_row(inc, ["Operating Income", "EBIT"]),
-            "netInc": extract_yf_row(inc, ["Net Income", "Net Income Common Stockholders"]),
-            "eps": extract_yf_row(inc, ["Diluted EPS", "Basic EPS"]),
+            "revenue": grab(inc, "revenue", ["Total Revenue", "Operating Revenue"]),
+            "grossProfit": grab(inc, "grossProfit", ["Gross Profit"]),
+            "opInc": grab(inc, "opInc", ["Operating Income", "EBIT"]),
+            "netInc": grab(inc, "netInc", ["Net Income", "Net Income Common Stockholders"]),
+            "eps": grab(inc, "eps", ["Diluted EPS", "Basic EPS"]),
         },
         "balance": {
-            "assets": extract_yf_row(bal, ["Total Assets"]),
-            "cash": extract_yf_row(bal, ["Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments"]),
-            "liabilities": extract_yf_row(bal, ["Total Liabilities Net Minority Interest", "Total Liabilities"]),
-            "debt": extract_yf_row(bal, ["Total Debt", "Long Term Debt"]),
-            "equity": extract_yf_row(bal, ["Stockholders Equity", "Common Stock Equity", "Total Equity Gross Minority Interest"]),
+            "cash": cash,
+            "stInvestments": st_inv,
+            "cashAndStInv": comb_cash,
+            "assets": grab(bal, "assets", ["Total Assets"]),
+            "liabilities": grab(bal, "liabilities", ["Total Liabilities Net Minority Interest", "Total Liabilities"]),
+            "equity": grab(bal, "equity", ["Stockholders Equity", "Common Stock Equity", "Total Equity Gross Minority Interest"]),
+            "debt": grab(bal, "debt", ["Total Debt", "Long Term Debt"]),
         },
         "cashflow": {
-            "ocf": extract_yf_row(cf, ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"]),
-            "capex": extract_yf_row(cf, ["Capital Expenditure"], use_abs=True),
-            "fcf": extract_yf_row(cf, ["Free Cash Flow"]),
+            "ocf": grab(cf, "ocf", ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"]),
+            "capex": grab(cf, "capex", ["Capital Expenditure"], use_abs=True),
+            "fcf": grab(cf, "fcf", ["Free Cash Flow"]),
         },
     }
 
@@ -296,20 +418,22 @@ def fetch_yfinance(symbol, yf_ticker, name, default_currency="USD", source_label
     return out if out["years"] else None
 
 
-def save_stock(payload):
-    fname = payload["symbol"].replace(":", "_") + ".json"
-    path = os.path.join(OUT_DIR, fname)
-    with open(path, "w", encoding="utf-8") as f:
+def save_json(filename, payload):
+    with open(os.path.join(OUT_DIR, filename), "w", encoding="utf-8") as f:
         json.dump(payload, f, allow_nan=False, separators=(",", ":"))
 
 
 def main():
-    manifest = {}
-    cik_map = {}
-    try:
-        cik_map = fetch_sec_cik_map()
-    except Exception as e:
-        print("SEC cik map error:", e)
+    directory = fetch_sec_directory()
+    sp500 = fetch_sp500_tickers()
+
+    targets = {}
+    for tick, name in sp500:
+        targets[tick] = name
+    for tick in EXTRA_US_TICKERS:
+        if tick not in targets:
+            info = directory.get(tick, {})
+            targets[tick] = info.get("name", tick)
 
     extra = os.environ.get("EXTRA_TICKER", "").strip().upper()
     if extra:
@@ -317,32 +441,38 @@ def main():
             base = extra[:-3]
             JSE_STOCKS.append((f"JSE:{base}", extra, base))
         else:
-            US_STOCKS.append((f"NASDAQ:{extra}", extra.replace(".", "-"), extra))
+            t_clean = extra.replace(".", "-")
+            targets[t_clean] = directory.get(t_clean, {}).get("name", t_clean)
 
-    for sym, sec_tick, name in US_STOCKS:
+    preloaded_us = set()
+    for tick, name in targets.items():
         try:
-            data = fetch_us_sec(sym, sec_tick, name, cik_map)
+            sec_info = directory.get(tick)
+            data = fetch_us_sec(tick, sec_info["name"] if sec_info else name, sec_info["cik"]) if sec_info else None
             if not data:
-                data = fetch_yfinance(sym, sec_tick, name, "USD", "Yahoo Finance")
+                data = fetch_yfinance(f"US:{tick}", tick, name, "USD", "Yahoo Finance (yfinance)")
             if data:
-                save_stock(data)
-                manifest[sym] = {"name": name, "source": data["source"], "years": len(data["years"])}
-                print("OK US:", sym, len(data["years"]), "yrs")
+                save_json(f"US_{tick}.json", data)
+                preloaded_us.add(tick)
         except Exception as e:
-            print("ERR US:", sym, e)
+            print("ERR US:", tick, e)
 
     for sym, yf_tick, name in JSE_STOCKS:
         try:
-            data = fetch_yfinance(sym, yf_tick, name, "ZAR", "JSE / Yahoo Finance")
+            data = fetch_yfinance(sym, yf_tick, name, "ZAR", "Yahoo Finance (JSE)")
             if data:
-                save_stock(data)
-                manifest[sym] = {"name": name, "source": data["source"], "years": len(data["years"])}
-                print("OK JSE:", sym, len(data["years"]), "yrs")
+                save_json(sym.replace(":", "_") + ".json", data)
         except Exception as e:
             print("ERR JSE:", sym, e)
 
-    with open(os.path.join(OUT_DIR, "manifest.json"), "w", encoding="utf-8") as f:
-        json.dump(manifest, f, separators=(",", ":"))
+    # Save full searchable US directory (~10,000+ Nasdaq/NYSE/US companies)
+    dir_rows = []
+    for tick, info in directory.items():
+        has_data = 1 if tick in preloaded_us else 0
+        dir_rows.append([tick, info["name"], info["exchange"], has_data])
+    dir_rows.sort(key=lambda r: (-r[3], r[0]))
+    save_json("us_directory.json", dir_rows)
+    print(f"Done: {len(preloaded_us)} US preloaded, {len(dir_rows)} US searchable.")
 
 
 if __name__ == "__main__":
