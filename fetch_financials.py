@@ -12,7 +12,8 @@ OUT_DIR = "data"
 os.makedirs(OUT_DIR, exist_ok=True)
 
 SEC_HEADERS = {
-    "User-Agent": "FinLensPersonalApp/1.0 personal-research@github.local",
+    "User-Agent": "FinLens Research researcher@example.com",
+    "Accept-Encoding": "gzip, deflate",
     "Accept": "application/json",
 }
 
@@ -20,7 +21,7 @@ EXTRA_US_TICKERS = [
     "PLTR", "NFLX", "AMD", "AVGO", "ADBE", "CRM", "INTC", "QCOM", "MU", "ARM",
     "SHOP", "SNOW", "CRWD", "DDOG", "NET", "MDB", "ZS", "PANW", "FTNT", "MRVL",
     "ASML", "TSM", "BABA", "PDD", "JD", "MELI", "NU", "SE", "GRAB", "SPOT",
-    "UBER", "ABNB", "COIN", "HOOD", "SOFI", "AFRM", "PYPL", "SQ", "RIVN", "LCID",
+    "UBER", "ABNB", "COIN", "HOOD", "SOFI", "AFRM", "PYPL", "RIVN", "LCID",
     "RKLB", "ASTS", "MSTR", "GME", "RDDT", "DKNG", "ROKU", "SNAP", "PINS", "ZM",
     "LLY", "NVO", "MRNA", "ISRG", "BRK-B", "JPM", "BAC", "GS", "MS", "V", "MA"
 ]
@@ -173,32 +174,48 @@ def extract_sec_series(facts, ns_prefix, kind, unit, use_abs, tag_list):
 
 
 def fetch_sec_directory():
-    r = requests.get("https://www.sec.gov/files/company_tickers_exchange.json", headers=SEC_HEADERS, timeout=30)
-    r.raise_for_status()
-    raw = r.json()
-    fields = raw.get("fields", [])
-    idx_cik = fields.index("cik")
-    idx_name = fields.index("name")
-    idx_tick = fields.index("ticker")
-    idx_exch = fields.index("exchange")
-
     directory = {}
-    for row in raw.get("data", []):
-        tick = str(row[idx_tick] or "").strip().upper()
-        if not tick:
-            continue
-        exch_raw = str(row[idx_exch] or "").strip()
-        exch = "NASDAQ" if "NASDAQ" in exch_raw.upper() else (
-            "NYSE" if exch_raw.upper() == "NYSE" else (
-                "AMEX" if "NYSE" in exch_raw.upper() else (exch_raw.upper() or "US")
-            )
-        )
-        directory[tick] = {
-            "cik": str(row[idx_cik]).zfill(10),
-            "name": str(row[idx_name] or tick).strip(),
-            "ticker": tick,
-            "exchange": exch,
-        }
+    try:
+        r = requests.get("https://www.sec.gov/files/company_tickers_exchange.json", headers=SEC_HEADERS, timeout=25)
+        if r.status_code == 200:
+            raw = r.json()
+            fields = raw.get("fields", [])
+            idx_cik = fields.index("cik")
+            idx_name = fields.index("name")
+            idx_tick = fields.index("ticker")
+            idx_exch = fields.index("exchange")
+            for row in raw.get("data", []):
+                tick = str(row[idx_tick] or "").strip().upper()
+                if not tick:
+                    continue
+                exch_raw = str(row[idx_exch] or "").strip().upper()
+                exch = "NASDAQ" if "NASDAQ" in exch_raw else ("NYSE" if exch_raw == "NYSE" else ("AMEX" if "NYSE" in exch_raw else (exch_raw or "US")))
+                directory[tick] = {
+                    "cik": str(row[idx_cik]).zfill(10),
+                    "name": str(row[idx_name] or tick).strip(),
+                    "ticker": tick,
+                    "exchange": exch,
+                }
+            return directory
+        print("company_tickers_exchange status:", r.status_code)
+    except Exception as e:
+        print("company_tickers_exchange err:", e)
+
+    try:
+        r2 = requests.get("https://www.sec.gov/files/company_tickers.json", headers=SEC_HEADERS, timeout=25)
+        if r2.status_code == 200:
+            for item in r2.json().values():
+                tick = str(item.get("ticker") or "").strip().upper()
+                if tick:
+                    directory[tick] = {
+                        "cik": str(item["cik_str"]).zfill(10),
+                        "name": str(item.get("title") or tick).strip(),
+                        "ticker": tick,
+                        "exchange": "US",
+                    }
+    except Exception as e:
+        print("company_tickers err:", e)
+
     return directory
 
 
@@ -210,7 +227,15 @@ def fetch_sp500_tickers():
         )
         r.raise_for_status()
         reader = csv.DictReader(io.StringIO(r.text))
-        return [(row["Symbol"].strip().upper().replace(".", "-"), row["Security"].strip()) for row in reader if row.get("Symbol")]
+        out = []
+        for row in reader:
+            sym = (row.get("Symbol") or "").strip().upper().replace(".", "-")
+            sec = (row.get("Security") or sym).strip()
+            cik_raw = (row.get("CIK") or "").strip()
+            cik = cik_raw.zfill(10) if cik_raw.isdigit() else None
+            if sym:
+                out.append((sym, sec, cik))
+        return out
     except Exception as e:
         print("SP500 list error:", e)
         return []
@@ -221,12 +246,12 @@ def fetch_us_sec(tick, name, cik):
     url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
     r = requests.get(url, headers=SEC_HEADERS, timeout=35)
     if r.status_code != 200:
-        return None
+        return None, r.status_code
     data = r.json()
     all_facts = data.get("facts", {})
     ns = "us-gaap" if all_facts.get("us-gaap") else ("ifrs-full" if all_facts.get("ifrs-full") else None)
     if not ns:
-        return None
+        return None, 200
     facts = all_facts[ns]
 
     out = {
@@ -256,18 +281,15 @@ def fetch_us_sec(tick, name, cik):
             else:
                 out[stmt][mkey] = series
                 if tags_used:
-                    latest_y = max(tags_used.keys())
-                    out["tags"][mkey] = tags_used[latest_y]
+                    out["tags"][mkey] = tags_used[max(tags_used.keys())]
             years.update(series.keys())
 
-    # Assemble the 7 clean Balance Sheet lines
     for bkey in ("cash", "stInvestments", "assets", "liabilities", "equity"):
         s, tu = raw_bal.get(bkey, ({}, {}))
         out["balance"][bkey] = s
         if tu:
             out["tags"][bkey] = tu[max(tu.keys())]
 
-    # Cash + Short-term investments
     cash_st = {}
     comb_s, comb_tu = raw_bal.get("cashAndStInvCombined", ({}, {}))
     for y in years:
@@ -284,7 +306,6 @@ def fetch_us_sec(tick, name, cik):
             out["tags"].setdefault("cashAndStInv", out["tags"].get("cash", ""))
     out["balance"]["cashAndStInv"] = cash_st
 
-    # Liabilities fallback: Assets - Equity if Liabilities tag omitted
     for y in years:
         if out["balance"]["liabilities"].get(y) is None:
             a = out["balance"]["assets"].get(y)
@@ -293,7 +314,6 @@ def fetch_us_sec(tick, name, cik):
                 out["balance"]["liabilities"][y] = a - eq
                 out["tags"].setdefault("liabilities", "Computed: Total Assets - Stockholders Equity")
 
-    # Total Debt = Long-Term Debt + Short-Term Debt (or alt)
     debt = {}
     lt_s, lt_tu = raw_bal.get("ltDebt", ({}, {}))
     st_s, st_tu = raw_bal.get("stDebt", ({}, {}))
@@ -307,7 +327,6 @@ def fetch_us_sec(tick, name, cik):
             out["tags"].setdefault("debt", f"{lt_tu.get(y, 'LongTermDebt')} + {st_tu.get(y, 'ShortTermDebt')}")
     out["balance"]["debt"] = debt
 
-    # Free Cash Flow = Operating CF - CapEx
     fcf = {}
     for y in years:
         ocf = out["cashflow"].get("ocf", {}).get(y)
@@ -318,7 +337,7 @@ def fetch_us_sec(tick, name, cik):
     out["tags"]["fcf"] = "Computed: Operating Cash Flow - CapEx"
 
     out["years"] = sorted(years)[-20:]
-    return out if out["years"] else None
+    return (out if out["years"] else None), 200
 
 
 def extract_yf_row(df, candidates, use_abs=False):
@@ -368,7 +387,6 @@ def fetch_yfinance(symbol, yf_ticker, name, default_currency="USD", source_label
     st_inv = grab(bal, "stInvestments", ["Other Short Term Investments"])
     comb_cash = grab(bal, "cashAndStInv", ["Cash Cash Equivalents And Short Term Investments"])
 
-    # Derive short-term investments if combined & cash are present
     all_bal_yrs = set(cash.keys()) | set(comb_cash.keys()) | set(st_inv.keys())
     for y in all_bal_yrs:
         if st_inv.get(y) is None and comb_cash.get(y) is not None and cash.get(y) is not None:
@@ -428,12 +446,17 @@ def main():
     sp500 = fetch_sp500_tickers()
 
     targets = {}
-    for tick, name in sp500:
-        targets[tick] = name
+    for tick, name, sp_cik in sp500:
+        targets[tick] = (name, sp_cik)
+        if tick not in directory and sp_cik:
+            directory[tick] = {"cik": sp_cik, "name": name, "ticker": tick, "exchange": "NYSE"}
+
     for tick in EXTRA_US_TICKERS:
         if tick not in targets:
             info = directory.get(tick, {})
-            targets[tick] = info.get("name", tick)
+            targets[tick] = (info.get("name", tick), info.get("cik"))
+            if tick not in directory:
+                directory[tick] = {"cik": "", "name": tick, "ticker": tick, "exchange": "NASDAQ"}
 
     extra = os.environ.get("EXTRA_TICKER", "").strip().upper()
     if extra:
@@ -442,13 +465,28 @@ def main():
             JSE_STOCKS.append((f"JSE:{base}", extra, base))
         else:
             t_clean = extra.replace(".", "-")
-            targets[t_clean] = directory.get(t_clean, {}).get("name", t_clean)
+            info = directory.get(t_clean, {})
+            targets[t_clean] = (info.get("name", t_clean), info.get("cik"))
 
     preloaded_us = set()
-    for tick, name in targets.items():
+    sec_403_streak = 0
+    sec_enabled = True
+
+    for tick, (name, sp_cik) in targets.items():
         try:
-            sec_info = directory.get(tick)
-            data = fetch_us_sec(tick, sec_info["name"] if sec_info else name, sec_info["cik"]) if sec_info else None
+            sec_info = directory.get(tick, {})
+            cik = sec_info.get("cik") or sp_cik
+            data = None
+            if sec_enabled and cik:
+                data, code = fetch_us_sec(tick, sec_info.get("name") or name, cik)
+                if code == 403:
+                    sec_403_streak += 1
+                    if sec_403_streak >= 3:
+                        print("SEC returned 403 3x, switching remaining US tickers to yfinance fallback.")
+                        sec_enabled = False
+                else:
+                    sec_403_streak = 0
+
             if not data:
                 data = fetch_yfinance(f"US:{tick}", tick, name, "USD", "Yahoo Finance (yfinance)")
             if data:
@@ -465,7 +503,6 @@ def main():
         except Exception as e:
             print("ERR JSE:", sym, e)
 
-    # Save full searchable US directory (~10,000+ Nasdaq/NYSE/US companies)
     dir_rows = []
     for tick, info in directory.items():
         has_data = 1 if tick in preloaded_us else 0
