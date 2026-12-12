@@ -130,14 +130,14 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 12px 14px;
+      padding: 11px 14px;
       border-bottom: 1px solid var(--border);
       cursor: pointer;
     }
     .result-item:last-child { border-bottom: none; }
     .result-item:active { background: var(--surface-2); }
-    .res-left { display: flex; flex-direction: column; gap: 2px; }
-    .res-ticker { font-weight: 700; font-size: 14px; }
+    .res-left { display: flex; flex-direction: column; gap: 2px; padding-right: 8px; }
+    .res-ticker { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; }
     .res-name { font-size: 12px; color: var(--muted); }
     .res-exch {
       font-size: 11px;
@@ -145,9 +145,18 @@
       padding: 3px 8px;
       border-radius: 6px;
       background: var(--surface-2);
+      white-space: nowrap;
     }
     .res-exch.jse { color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
     .res-exch.us { color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.35); }
+    .tag-ready {
+      font-size: 10px;
+      background: var(--accent-soft);
+      color: #6ee7b7;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
 
     main { padding: 12px 14px; max-width: 820px; margin: 0 auto; }
 
@@ -189,7 +198,6 @@
       padding: 14px;
       margin-top: 8px;
     }
-
     .stock-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
     .stock-name { font-size: 18px; font-weight: 700; margin: 0; }
     .stock-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
@@ -266,8 +274,6 @@
       border-radius: 14px;
       padding: 14px;
     }
-    .card h3 { margin: 0 0 6px; font-size: 15px; }
-    .card p { margin: 0 0 10px; font-size: 12.5px; color: var(--muted); line-height: 1.48; }
 
     .seg-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
     .seg-btn {
@@ -290,7 +296,6 @@
       flex-wrap: wrap;
       margin-bottom: 8px;
     }
-
     .mini-pills { display: flex; gap: 5px; flex-wrap: wrap; }
     .mini-pill {
       background: var(--bg);
@@ -335,7 +340,7 @@
     }
 
     .table-wrap {
-      margin-top: 12px;
+      margin-top: 8px;
       overflow-x: auto;
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -355,6 +360,34 @@
     th { background: var(--surface-2); color: var(--muted); font-weight: 700; font-size: 11px; }
     th:first-child { background: var(--surface-2); }
     tr:last-child td { border-bottom: none; }
+    td.val-cell { cursor: pointer; }
+    td.val-cell:active, td.val-cell.selected { background: var(--blue-soft); color: #93c5fd; font-weight: 700; }
+
+    .verify-card {
+      margin-top: 12px;
+      background: var(--bg);
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .verify-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #93c5fd;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .verify-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+    .verify-item span { display: block; color: var(--muted); font-size: 10.5px; }
+    .verify-item strong { display: block; color: var(--text); margin-top: 2px; word-break: break-word; }
+    .verify-item.full { grid-column: 1 / -1; }
 
     .source-bar {
       display: flex;
@@ -376,7 +409,7 @@
     <div class="brand-row">
       <div class="brand-title">📈 FinLens</div>
       <div class="market-badges">
-        <span class="badge">🇺🇸 SEC EDGAR</span>
+        <span class="badge" id="dirCountBadge">🇺🇸 SEC EDGAR</span>
         <span class="badge">🇿🇦 JSE</span>
       </div>
     </div>
@@ -384,13 +417,13 @@
     <div class="search-wrap" id="searchWrap">
       <div class="search-input-box">
         <span>🔍</span>
-        <input id="searchInput" type="text" placeholder="Search ticker or name (e.g. AAPL, NVDA, SBK, Naspers)..." autocomplete="off" />
+        <input id="searchInput" type="text" placeholder="Search any US or JSE stock (e.g. BRK.B, AAPL, SBK)..." autocomplete="off" />
         <button id="clearBtn" class="clear-btn" aria-label="Clear">✕</button>
       </div>
 
       <div class="filter-row">
         <button class="filter-pill active" data-market="ALL">All Markets</button>
-        <button class="filter-pill" data-market="US">🇺🇸 USA (SEC)</button>
+        <button class="filter-pill" data-market="US">🇺🇸 USA (Nasdaq/NYSE)</button>
         <button class="filter-pill" data-market="JSE">🇿🇦 JSE Only</button>
       </div>
 
@@ -455,73 +488,53 @@
   </main>
 
   <script>
-    const STOCKS = [
-      // US Stocks
-      { symbol: "NASDAQ:AAPL", ticker: "AAPL", exchange: "NASDAQ", market: "US", name: "Apple Inc.", sector: "Technology" },
-      { symbol: "NASDAQ:MSFT", ticker: "MSFT", exchange: "NASDAQ", market: "US", name: "Microsoft Corp.", sector: "Technology" },
-      { symbol: "NASDAQ:NVDA", ticker: "NVDA", exchange: "NASDAQ", market: "US", name: "NVIDIA Corp.", sector: "Semiconductors" },
-      { symbol: "NASDAQ:GOOGL", ticker: "GOOGL", exchange: "NASDAQ", market: "US", name: "Alphabet Inc.", sector: "Technology" },
-      { symbol: "NASDAQ:AMZN", ticker: "AMZN", exchange: "NASDAQ", market: "US", name: "Amazon.com Inc.", sector: "E-Commerce & Cloud" },
-      { symbol: "NASDAQ:META", ticker: "META", exchange: "NASDAQ", market: "US", name: "Meta Platforms", sector: "Technology" },
-      { symbol: "NASDAQ:TSLA", ticker: "TSLA", exchange: "NASDAQ", market: "US", name: "Tesla Inc.", sector: "Automotive" },
-      { symbol: "NYSE:BRK.B", ticker: "BRK.B", exchange: "NYSE", market: "US", name: "Berkshire Hathaway", sector: "Conglomerate" },
-      { symbol: "NYSE:JPM", ticker: "JPM", exchange: "NYSE", market: "US", name: "JPMorgan Chase", sector: "Banking" },
-      { symbol: "NYSE:V", ticker: "V", exchange: "NYSE", market: "US", name: "Visa Inc.", sector: "Payments" },
-      { symbol: "NYSE:MA", ticker: "MA", exchange: "NYSE", market: "US", name: "Mastercard Inc.", sector: "Payments" },
-      { symbol: "NYSE:WMT", ticker: "WMT", exchange: "NYSE", market: "US", name: "Walmart Inc.", sector: "Retail" },
-      { symbol: "NASDAQ:COST", ticker: "COST", exchange: "NASDAQ", market: "US", name: "Costco Wholesale", sector: "Retail" },
-      { symbol: "NYSE:KO", ticker: "KO", exchange: "NYSE", market: "US", name: "The Coca-Cola Co.", sector: "Beverages" },
-      { symbol: "NASDAQ:PEP", ticker: "PEP", exchange: "NASDAQ", market: "US", name: "PepsiCo Inc.", sector: "Beverages" },
-      { symbol: "NYSE:JNJ", ticker: "JNJ", exchange: "NYSE", market: "US", name: "Johnson & Johnson", sector: "Healthcare" },
-      { symbol: "NYSE:LLY", ticker: "LLY", exchange: "NYSE", market: "US", name: "Eli Lilly & Co.", sector: "Pharmaceuticals" },
-      { symbol: "NYSE:UNH", ticker: "UNH", exchange: "NYSE", market: "US", name: "UnitedHealth Group", sector: "Healthcare" },
-      { symbol: "NASDAQ:NFLX", ticker: "NFLX", exchange: "NASDAQ", market: "US", name: "Netflix Inc.", sector: "Entertainment" },
-      { symbol: "NASDAQ:AMD", ticker: "AMD", exchange: "NASDAQ", market: "US", name: "Advanced Micro Devices", sector: "Semiconductors" },
-      { symbol: "NASDAQ:AVGO", ticker: "AVGO", exchange: "NASDAQ", market: "US", name: "Broadcom Inc.", sector: "Semiconductors" },
-      { symbol: "NYSE:ORCL", ticker: "ORCL", exchange: "NYSE", market: "US", name: "Oracle Corp.", sector: "Software" },
-      { symbol: "NYSE:CRM", ticker: "CRM", exchange: "NYSE", market: "US", name: "Salesforce Inc.", sector: "Software" },
-      { symbol: "NASDAQ:ADBE", ticker: "ADBE", exchange: "NASDAQ", market: "US", name: "Adobe Inc.", sector: "Software" },
-      { symbol: "NASDAQ:PLTR", ticker: "PLTR", exchange: "NASDAQ", market: "US", name: "Palantir Technologies", sector: "AI & Software" },
-      { symbol: "NYSE:XOM", ticker: "XOM", exchange: "NYSE", market: "US", name: "Exxon Mobil Corp.", sector: "Energy" },
-      { symbol: "NYSE:NKE", ticker: "NKE", exchange: "NYSE", market: "US", name: "NIKE Inc.", sector: "Apparel" },
-      { symbol: "NYSE:MCD", ticker: "MCD", exchange: "NYSE", market: "US", name: "McDonald's Corp.", sector: "Restaurants" },
+    const JSE_STOCKS = [
+      { symbol: "JSE:SBK", ticker: "SBK", exchange: "JSE", market: "JSE", name: "Standard Bank Group", hasData: true },
+      { symbol: "JSE:NPN", ticker: "NPN", exchange: "JSE", market: "JSE", name: "Naspers Ltd", hasData: true },
+      { symbol: "JSE:PRX", ticker: "PRX", exchange: "JSE", market: "JSE", name: "Prosus N.V.", hasData: true },
+      { symbol: "JSE:FSR", ticker: "FSR", exchange: "JSE", market: "JSE", name: "FirstRand Ltd", hasData: true },
+      { symbol: "JSE:CPI", ticker: "CPI", exchange: "JSE", market: "JSE", name: "Capitec Bank Holdings", hasData: true },
+      { symbol: "JSE:ABG", ticker: "ABG", exchange: "JSE", market: "JSE", name: "Absa Group Ltd", hasData: true },
+      { symbol: "JSE:NED", ticker: "NED", exchange: "JSE", market: "JSE", name: "Nedbank Group", hasData: true },
+      { symbol: "JSE:SHP", ticker: "SHP", exchange: "JSE", market: "JSE", name: "Shoprite Holdings", hasData: true },
+      { symbol: "JSE:MTN", ticker: "MTN", exchange: "JSE", market: "JSE", name: "MTN Group Ltd", hasData: true },
+      { symbol: "JSE:VOD", ticker: "VOD", exchange: "JSE", market: "JSE", name: "Vodacom Group", hasData: true },
+      { symbol: "JSE:SOL", ticker: "SOL", exchange: "JSE", market: "JSE", name: "Sasol Ltd", hasData: true },
+      { symbol: "JSE:BHG", ticker: "BHG", exchange: "JSE", market: "JSE", name: "BHP Group Ltd", hasData: true },
+      { symbol: "JSE:BTI", ticker: "BTI", exchange: "JSE", market: "JSE", name: "British American Tobacco", hasData: true },
+      { symbol: "JSE:GLN", ticker: "GLN", exchange: "JSE", market: "JSE", name: "Glencore plc", hasData: true },
+      { symbol: "JSE:AGL", ticker: "AGL", exchange: "JSE", market: "JSE", name: "Anglo American plc", hasData: true },
+      { symbol: "JSE:CFR", ticker: "CFR", exchange: "JSE", market: "JSE", name: "Richemont", hasData: true },
+      { symbol: "JSE:BID", ticker: "BID", exchange: "JSE", market: "JSE", name: "Bidcorp", hasData: true },
+      { symbol: "JSE:BVT", ticker: "BVT", exchange: "JSE", market: "JSE", name: "Bidvest Group", hasData: true },
+      { symbol: "JSE:DSY", ticker: "DSY", exchange: "JSE", market: "JSE", name: "Discovery Ltd", hasData: true },
+      { symbol: "JSE:SLM", ticker: "SLM", exchange: "JSE", market: "JSE", name: "Sanlam Ltd", hasData: true },
+      { symbol: "JSE:OMU", ticker: "OMU", exchange: "JSE", market: "JSE", name: "Old Mutual Ltd", hasData: true },
+      { symbol: "JSE:WHL", ticker: "WHL", exchange: "JSE", market: "JSE", name: "Woolworths Holdings", hasData: true },
+      { symbol: "JSE:CLS", ticker: "CLS", exchange: "JSE", market: "JSE", name: "Clicks Group", hasData: true },
+      { symbol: "JSE:MRP", ticker: "MRP", exchange: "JSE", market: "JSE", name: "Mr Price Group", hasData: true },
+      { symbol: "JSE:TFG", ticker: "TFG", exchange: "JSE", market: "JSE", name: "The Foschini Group", hasData: true },
+      { symbol: "JSE:PPH", ticker: "PPH", exchange: "JSE", market: "JSE", name: "Pepkor Holdings", hasData: true },
+      { symbol: "JSE:TBS", ticker: "TBS", exchange: "JSE", market: "JSE", name: "Tiger Brands", hasData: true },
+      { symbol: "JSE:GFI", ticker: "GFI", exchange: "JSE", market: "JSE", name: "Gold Fields Ltd", hasData: true },
+      { symbol: "JSE:HAR", ticker: "HAR", exchange: "JSE", market: "JSE", name: "Harmony Gold", hasData: true },
+      { symbol: "JSE:SSW", ticker: "SSW", exchange: "JSE", market: "JSE", name: "Sibanye Stillwater", hasData: true },
+      { symbol: "JSE:IMP", ticker: "IMP", exchange: "JSE", market: "JSE", name: "Impala Platinum", hasData: true },
+      { symbol: "JSE:EXX", ticker: "EXX", exchange: "JSE", market: "JSE", name: "Exxaro Resources", hasData: true },
+      { symbol: "JSE:APN", ticker: "APN", exchange: "JSE", market: "JSE", name: "Aspen Pharmacare", hasData: true },
+      { symbol: "JSE:GRT", ticker: "GRT", exchange: "JSE", market: "JSE", name: "Growthpoint Properties", hasData: true },
+      { symbol: "JSE:PPE", ticker: "PPE", exchange: "JSE", market: "JSE", name: "Purple Group", hasData: true }
+    ];
 
-      // JSE Stocks
-      { symbol: "JSE:SBK", ticker: "SBK", exchange: "JSE", market: "JSE", name: "Standard Bank Group", sector: "Banking" },
-      { symbol: "JSE:NPN", ticker: "NPN", exchange: "JSE", market: "JSE", name: "Naspers Ltd", sector: "Tech & Internet" },
-      { symbol: "JSE:PRX", ticker: "PRX", exchange: "JSE", market: "JSE", name: "Prosus N.V.", sector: "Tech & Internet" },
-      { symbol: "JSE:FSR", ticker: "FSR", exchange: "JSE", market: "JSE", name: "FirstRand Ltd", sector: "Banking" },
-      { symbol: "JSE:CPI", ticker: "CPI", exchange: "JSE", market: "JSE", name: "Capitec Bank Holdings", sector: "Banking" },
-      { symbol: "JSE:ABG", ticker: "ABG", exchange: "JSE", market: "JSE", name: "Absa Group Ltd", sector: "Banking" },
-      { symbol: "JSE:NED", ticker: "NED", exchange: "JSE", market: "JSE", name: "Nedbank Group", sector: "Banking" },
-      { symbol: "JSE:SHP", ticker: "SHP", exchange: "JSE", market: "JSE", name: "Shoprite Holdings", sector: "Retail" },
-      { symbol: "JSE:MTN", ticker: "MTN", exchange: "JSE", market: "JSE", name: "MTN Group Ltd", sector: "Telecoms" },
-      { symbol: "JSE:VOD", ticker: "VOD", exchange: "JSE", market: "JSE", name: "Vodacom Group", sector: "Telecoms" },
-      { symbol: "JSE:SOL", ticker: "SOL", exchange: "JSE", market: "JSE", name: "Sasol Ltd", sector: "Energy & Chemicals" },
-      { symbol: "JSE:BHG", ticker: "BHG", exchange: "JSE", market: "JSE", name: "BHP Group Ltd", sector: "Mining" },
-      { symbol: "JSE:BTI", ticker: "BTI", exchange: "JSE", market: "JSE", name: "British American Tobacco", sector: "Consumer Staples" },
-      { symbol: "JSE:GLN", ticker: "GLN", exchange: "JSE", market: "JSE", name: "Glencore plc", sector: "Mining" },
-      { symbol: "JSE:AGL", ticker: "AGL", exchange: "JSE", market: "JSE", name: "Anglo American plc", sector: "Mining" },
-      { symbol: "JSE:CFR", ticker: "CFR", exchange: "JSE", market: "JSE", name: "Richemont", sector: "Luxury Goods" },
-      { symbol: "JSE:BID", ticker: "BID", exchange: "JSE", market: "JSE", name: "Bidcorp", sector: "Foodservice" },
-      { symbol: "JSE:BVT", ticker: "BVT", exchange: "JSE", market: "JSE", name: "Bidvest Group", sector: "Industrial" },
-      { symbol: "JSE:DSY", ticker: "DSY", exchange: "JSE", market: "JSE", name: "Discovery Ltd", sector: "Insurance" },
-      { symbol: "JSE:SLM", ticker: "SLM", exchange: "JSE", market: "JSE", name: "Sanlam Ltd", sector: "Insurance" },
-      { symbol: "JSE:OMU", ticker: "OMU", exchange: "JSE", market: "JSE", name: "Old Mutual Ltd", sector: "Insurance" },
-      { symbol: "JSE:WHL", ticker: "WHL", exchange: "JSE", market: "JSE", name: "Woolworths Holdings", sector: "Retail" },
-      { symbol: "JSE:CLS", ticker: "CLS", exchange: "JSE", market: "JSE", name: "Clicks Group", sector: "Pharmacy & Retail" },
-      { symbol: "JSE:MRP", ticker: "MRP", exchange: "JSE", market: "JSE", name: "Mr Price Group", sector: "Retail" },
-      { symbol: "JSE:TFG", ticker: "TFG", exchange: "JSE", market: "JSE", name: "The Foschini Group", sector: "Retail" },
-      { symbol: "JSE:PPH", ticker: "PPH", exchange: "JSE", market: "JSE", name: "Pepkor Holdings", sector: "Retail" },
-      { symbol: "JSE:TBS", ticker: "TBS", exchange: "JSE", market: "JSE", name: "Tiger Brands", sector: "Consumer Goods" },
-      { symbol: "JSE:GFI", ticker: "GFI", exchange: "JSE", market: "JSE", name: "Gold Fields Ltd", sector: "Gold Mining" },
-      { symbol: "JSE:HAR", ticker: "HAR", exchange: "JSE", market: "JSE", name: "Harmony Gold", sector: "Gold Mining" },
-      { symbol: "JSE:SSW", ticker: "SSW", exchange: "JSE", market: "JSE", name: "Sibanye Stillwater", sector: "Precious Metals" },
-      { symbol: "JSE:IMP", ticker: "IMP", exchange: "JSE", market: "JSE", name: "Impala Platinum", sector: "Platinum Mining" },
-      { symbol: "JSE:EXX", ticker: "EXX", exchange: "JSE", market: "JSE", name: "Exxaro Resources", sector: "Mining & Energy" },
-      { symbol: "JSE:APN", ticker: "APN", exchange: "JSE", market: "JSE", name: "Aspen Pharmacare", sector: "Healthcare" },
-      { symbol: "JSE:GRT", ticker: "GRT", exchange: "JSE", market: "JSE", name: "Growthpoint Properties", sector: "REIT" },
-      { symbol: "JSE:PPE", ticker: "PPE", exchange: "JSE", market: "JSE", name: "Purple Group", sector: "Fintech" }
+    const FALLBACK_US = [
+      { symbol: "NASDAQ:AAPL", ticker: "AAPL", exchange: "NASDAQ", market: "US", name: "Apple Inc.", hasData: true },
+      { symbol: "NASDAQ:MSFT", ticker: "MSFT", exchange: "NASDAQ", market: "US", name: "Microsoft Corp.", hasData: true },
+      { symbol: "NASDAQ:NVDA", ticker: "NVDA", exchange: "NASDAQ", market: "US", name: "NVIDIA Corp.", hasData: true },
+      { symbol: "NYSE:BRK.B", ticker: "BRK-B", exchange: "NYSE", market: "US", name: "Berkshire Hathaway", hasData: true },
+      { symbol: "NASDAQ:GOOGL", ticker: "GOOGL", exchange: "NASDAQ", market: "US", name: "Alphabet Inc.", hasData: true },
+      { symbol: "NASDAQ:AMZN", ticker: "AMZN", exchange: "NASDAQ", market: "US", name: "Amazon.com Inc.", hasData: true },
+      { symbol: "NASDAQ:META", ticker: "META", exchange: "NASDAQ", market: "US", name: "Meta Platforms", hasData: true },
+      { symbol: "NASDAQ:TSLA", ticker: "TSLA", exchange: "NASDAQ", market: "US", name: "Tesla Inc.", hasData: true }
     ];
 
     const STMT_METRICS = {
@@ -533,27 +546,30 @@
         { key: "eps", label: "Diluted EPS", perShare: true }
       ],
       balance: [
+        { key: "cash", label: "Cash & Cash Equivalents" },
+        { key: "stInvestments", label: "Short-Term Investments" },
+        { key: "cashAndStInv", label: "Cash + Short-Term Inv." },
         { key: "assets", label: "Total Assets" },
-        { key: "cash", label: "Cash & Equiv." },
         { key: "liabilities", label: "Total Liabilities" },
-        { key: "debt", label: "Debt" },
-        { key: "equity", label: "Equity" }
+        { key: "equity", label: "Shareholders' Equity" },
+        { key: "debt", label: "Total Debt" }
       ],
       cashflow: [
-        { key: "ocf", label: "Operating CF" },
+        { key: "ocf", label: "Operating Cash Flow" },
         { key: "capex", label: "CapEx" },
         { key: "fcf", label: "Free Cash Flow" }
       ]
     };
 
     const CURRENCY_SYMBOL = { USD: "$", ZAR: "R", EUR: "€", GBP: "£", ZAc: "R" };
-    const DEFAULT_QUICK = ["NASDAQ:AAPL", "NASDAQ:NVDA", "NASDAQ:MSFT", "JSE:SBK", "JSE:NPN", "JSE:FSR", "JSE:SHP"];
+    const DEFAULT_QUICK = ["NASDAQ:AAPL", "NYSE:BRK.B", "NASDAQ:NVDA", "NASDAQ:MSFT", "JSE:SBK", "JSE:NPN", "JSE:FSR"];
 
     function safeGet(k, fb) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch (e) { return fb; } }
     function safeSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-    let watchlist = safeGet("stock_watchlist_v1", ["NASDAQ:AAPL", "JSE:SBK", "JSE:NPN"]);
-    let currentStock = safeGet("last_stock_v3", STOCKS[0]);
+    let usDirectory = [];
+    let watchlist = safeGet("stock_watchlist_v1", ["NASDAQ:AAPL", "NYSE:BRK.B", "JSE:SBK"]);
+    let currentStock = safeGet("last_stock_v4", FALLBACK_US[0]);
     let marketFilter = "ALL";
     let activeTab = "linked";
     let activeStmt = "income";
@@ -561,6 +577,7 @@
     let compareRevNet = false;
     let showYoYLine = true;
     let yearRange = 15;
+    let selectedCell = null; // { key, yr }
 
     const dataCache = new Map();
     let loadedTvTabs = {};
@@ -572,6 +589,34 @@
     const searchWrap = document.getElementById("searchWrap");
     const quickChips = document.getElementById("quickChips");
     const starBtn = document.getElementById("starBtn");
+
+    async function loadUsDirectory() {
+      try {
+        const res = await fetch(`./data/us_directory.json?t=${Date.now()}`);
+        if (!res.ok) return;
+        const rows = await res.json();
+        usDirectory = rows.map(r => {
+          const tick = r[0];
+          const exch = r[2] || "NASDAQ";
+          const tvTick = tick.replace("-", ".");
+          return {
+            symbol: `${exch}:${tvTick}`,
+            ticker: tick,
+            exchange: exch,
+            market: "US",
+            name: r[1],
+            hasData: r[3] === 1
+          };
+        });
+        document.getElementById("dirCountBadge").textContent = `🇺🇸 ${usDirectory.length.toLocaleString()} US`;
+      } catch (e) {}
+    }
+
+    function getTvSymbol(stock) {
+      const tick = (stock.ticker || "").replace("-", ".");
+      const exch = (stock.exchange === "US" || stock.exchange === "OTC") ? "NASDAQ" : stock.exchange;
+      return `${exch}:${tick}`;
+    }
 
     function mountTradingViewWidget(containerEl, scriptUrl, config) {
       containerEl.innerHTML = "";
@@ -602,6 +647,15 @@
       return `${sign}${sym}${abs.toFixed(0)}`;
     }
 
+    function formatExact(val, currency = "USD", perShare = false) {
+      if (val == null || isNaN(val)) return "Not reported";
+      const sym = CURRENCY_SYMBOL[currency] || "";
+      const numStr = perShare
+        ? Number(val).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+        : Math.round(Number(val)).toLocaleString("en-US");
+      return `${sym}${numStr} ${currency}`;
+    }
+
     function calcCagr(series, years, span) {
       const valid = years.filter(y => series[y] != null);
       if (valid.length < 2) return null;
@@ -619,11 +673,11 @@
 
     async function loadLinkedStatements(stock) {
       const container = document.getElementById("linkedContent");
-      const key = stock.symbol;
-      const fileSlug = key.replace(":", "_");
+      const cacheKey = stock.market === "JSE" ? `JSE:${stock.ticker}` : `US:${stock.ticker.replace(".", "-")}`;
+      const fileSlug = stock.market === "JSE" ? `JSE_${stock.ticker}` : `US_${stock.ticker.replace(".", "-")}`;
 
-      if (dataCache.has(key)) {
-        renderLinkedView(dataCache.get(key));
+      if (dataCache.has(cacheKey)) {
+        renderLinkedView(dataCache.get(cacheKey));
         return;
       }
 
@@ -633,14 +687,15 @@
         const res = await fetch(`./data/${encodeURIComponent(fileSlug)}.json?t=${Date.now()}`);
         if (!res.ok) throw new Error("NOT_FOUND");
         const json = await res.json();
-        dataCache.set(key, json);
+        dataCache.set(cacheKey, json);
+        selectedCell = null;
         renderLinkedView(json);
       } catch (e) {
         container.innerHTML = `
           <div class="loading-msg">
-            No pre-loaded statements found for <strong>${stock.symbol}</strong> yet.<br><br>
-            If you just added the GitHub workflow, wait ~1 minute for GitHub Actions to finish downloading all companies, then refresh.<br><br>
-            Or tap <strong>📺 TradingView 5Y</strong> above to view live data for any custom ticker.
+            Statements for <strong>${stock.ticker}</strong> aren't pre-loaded in <code>data/</code> yet.<br><br>
+            • Tap <strong>📺 TradingView 5Y</strong> or <strong>📈 Price &amp; Info</strong> above for live market data.<br>
+            • Or in GitHub <strong>Actions → Update Financial Statements → Run workflow</strong>, type <code>${stock.market === "JSE" ? stock.ticker + ".JO" : stock.ticker}</code> to add its full history permanently!
           </div>
         `;
       }
@@ -658,7 +713,7 @@
 
       const stmtYears = (data.years || []).filter(y => defs.some(d => stmtData[d.key]?.[y] != null));
       if (stmtYears.length === 0) {
-        container.innerHTML = `<div class="loading-msg">No ${activeStmt} data available for ${data.symbol}.</div>`;
+        container.innerHTML = `<div class="loading-msg">No ${activeStmt} data available for ${data.ticker}.</div>`;
         return;
       }
 
@@ -668,6 +723,10 @@
       const validYrs = stmtYears.filter(y => series[y] != null);
       const latestYr = validYrs[validYrs.length - 1];
       const latestVal = latestYr ? series[latestYr] : null;
+
+      if (!selectedCell || !defs.some(d => d.key === selectedCell.key)) {
+        selectedCell = { key: activeDef.key, yr: latestYr || displayYears[displayYears.length - 1] };
+      }
 
       const c5 = calcCagr(series, stmtYears, 5);
       const c10 = calcCagr(series, stmtYears, 10);
@@ -691,6 +750,11 @@
 
       const tableYears = [...displayYears].reverse();
 
+      const selDef = defs.find(d => d.key === selectedCell.key) || activeDef;
+      const selVal = stmtData[selDef.key]?.[selectedCell.yr];
+      const periodEnd = data.periodEnds?.[selectedCell.yr] || `FY ${selectedCell.yr}`;
+      const tagUsed = data.tags?.[selDef.key] || data.source;
+
       container.innerHTML = `
         <div class="controls-row">
           <div class="mini-pills">${metricPills}</div>
@@ -711,7 +775,7 @@
           <canvas id="mainChartCanvas"></canvas>
         </div>
 
-        <div class="section-label" style="margin-top:14px;">Exact Financial Statement Numbers (${data.currency})</div>
+        <div class="section-label" style="margin-top:14px;">Statement Table • Tap any number to verify source</div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -724,21 +788,43 @@
               ${defs.map(d => `
                 <tr>
                   <td>${d.label}</td>
-                  ${tableYears.map(y => `<td>${formatMoney(stmtData[d.key]?.[y], data.currency, d.perShare)}</td>`).join("")}
+                  ${tableYears.map(y => {
+                    const isSel = selectedCell.key === d.key && selectedCell.yr === y;
+                    return `<td class="val-cell ${isSel ? "selected" : ""}" data-cell-key="${d.key}" data-cell-yr="${y}">${formatMoney(stmtData[d.key]?.[y], data.currency, d.perShare)}</td>`;
+                  }).join("")}
                 </tr>
               `).join("")}
             </tbody>
           </table>
         </div>
 
+        <div class="verify-card">
+          <div class="verify-title">
+            <span>🔍 Source Verification: ${selDef.label} (FY ${selectedCell.yr})</span>
+          </div>
+          <div class="verify-grid">
+            <div class="verify-item"><span>Source</span><strong>${data.source}</strong></div>
+            <div class="verify-item"><span>Financial Year / Period End</span><strong>FY ${selectedCell.yr} (${periodEnd})</strong></div>
+            <div class="verify-item"><span>Reporting Currency</span><strong>${data.currency}</strong></div>
+            <div class="verify-item"><span>Date Retrieved</span><strong>${data.retrieved || data.updated || "—"}</strong></div>
+            <div class="verify-item full"><span>Original Reported Figure</span><strong>${formatExact(selVal, data.currency, selDef.perShare)}</strong></div>
+            <div class="verify-item full"><span>Reported Field / XBRL Tag</span><strong>${tagUsed}</strong></div>
+          </div>
+        </div>
+
         <div class="source-bar">
-          <span>Source: ${data.source} • Updated ${data.updated}</span>
-          ${data.cik ? `<a href="https://www.sec.gov/edgar/browse/?CIK=${data.cik}" target="_blank" rel="noopener">SEC Filings ↗</a>` : ""}
+          <span>Verified against ${data.source}</span>
+          ${data.cik ? `<a href="https://www.sec.gov/edgar/browse/?CIK=${data.cik}" target="_blank" rel="noopener">Open SEC EDGAR Filings ↗</a>` : ""}
         </div>
       `;
 
       container.querySelectorAll("[data-metric]").forEach(b => {
-        b.onclick = () => { compareRevNet = false; selectedMetricKey = b.dataset.metric; renderLinkedView(data); };
+        b.onclick = () => {
+          compareRevNet = false;
+          selectedMetricKey = b.dataset.metric;
+          selectedCell = { key: selectedMetricKey, yr: selectedCell.yr };
+          renderLinkedView(data);
+        };
       });
       const cmpBtn = document.getElementById("cmpRevNetBtn");
       if (cmpBtn) cmpBtn.onclick = () => { compareRevNet = !compareRevNet; renderLinkedView(data); };
@@ -747,6 +833,13 @@
       });
       const yoyBtn = document.getElementById("yoyBtn");
       if (yoyBtn) yoyBtn.onclick = () => { showYoYLine = !showYoYLine; renderLinkedView(data); };
+
+      container.querySelectorAll(".val-cell").forEach(td => {
+        td.onclick = () => {
+          selectedCell = { key: td.dataset.cellKey, yr: td.dataset.cellYr };
+          renderLinkedView(data);
+        };
+      });
 
       drawLinkedChart(displayYears, stmtData, activeDef, data.currency);
     }
@@ -849,13 +942,13 @@
 
     function selectStock(stock) {
       currentStock = stock;
-      safeSet("last_stock_v3", stock);
+      safeSet("last_stock_v4", stock);
       loadedTvTabs = {};
 
       document.getElementById("stockName").textContent = stock.name || stock.ticker;
       document.getElementById("stockSub").textContent = stock.exchange === "JSE"
         ? `JSE:${stock.ticker} • South Africa (JSE)`
-        : `${stock.symbol} • USA`;
+        : `${getTvSymbol(stock)} • USA`;
 
       document.querySelectorAll(".exch-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.exch === stock.exchange);
@@ -867,7 +960,7 @@
       mountTradingViewWidget(
         document.getElementById("symbolInfoBox"),
         "https://s3.tradingview.com/external-embedding/embed-widget-symbol-info.js",
-        { symbol: stock.symbol, width: "100%", locale: "en", colorTheme: "dark", isTransparent: true }
+        { symbol: getTvSymbol(stock), width: "100%", locale: "en", colorTheme: "dark", isTransparent: true }
       );
 
       loadTab(activeTab);
@@ -878,7 +971,7 @@
         loadLinkedStatements(currentStock);
         return;
       }
-      const sym = currentStock.symbol;
+      const sym = getTvSymbol(currentStock);
       if (loadedTvTabs[tab] === sym) return;
       loadedTvTabs[tab] = sym;
 
@@ -913,23 +1006,24 @@
       starBtn.textContent = saved ? "★ Saved" : "☆ Save";
     }
 
-    function findStock(sym) { return STOCKS.find(s => s.symbol === sym); }
+    function findStock(sym) {
+      return JSE_STOCKS.find(s => s.symbol === sym)
+        || usDirectory.find(s => s.symbol === sym)
+        || FALLBACK_US.find(s => s.symbol === sym);
+    }
 
     function renderQuickChips() {
       const combined = [...new Set([...watchlist, ...DEFAULT_QUICK])];
       quickChips.innerHTML = "";
       combined.forEach(sym => {
         const known = findStock(sym);
-        const label = known ? `${known.exchange === "JSE" ? "🇿🇦" : "🇺🇸"} ${known.ticker}` : sym;
+        const tick = known ? known.ticker : (sym.split(":")[1] || sym);
+        const exch = known ? known.exchange : (sym.split(":")[0] || "NASDAQ");
         const btn = document.createElement("button");
         btn.className = "chip" + (currentStock.symbol === sym ? " active" : "");
-        btn.textContent = (watchlist.includes(sym) ? "★ " : "") + label;
+        btn.textContent = (watchlist.includes(sym) ? "★ " : "") + `${exch === "JSE" ? "🇿🇦" : "🇺🇸"} ${tick}`;
         btn.onclick = () => {
-          if (known) selectStock(known);
-          else {
-            const [exch, tick] = sym.split(":");
-            selectStock({ symbol: sym, ticker: tick, exchange: exch, market: exch === "JSE" ? "JSE" : "US", name: tick });
-          }
+          selectStock(known || { symbol: sym, ticker: tick, exchange: exch, market: exch === "JSE" ? "JSE" : "US", name: tick });
         };
         quickChips.appendChild(btn);
       });
@@ -939,11 +1033,26 @@
       const q = query.trim().toUpperCase();
       clearBtn.style.display = q ? "block" : "none";
 
-      let matches = STOCKS.filter(s => {
-        if (marketFilter !== "ALL" && s.market !== marketFilter) return false;
-        if (!q) return true;
-        return s.ticker.includes(q) || s.name.toUpperCase().includes(q) || s.symbol.includes(q);
-      }).slice(0, 15);
+      const usPool = usDirectory.length > 0 ? usDirectory : FALLBACK_US;
+      const pool = marketFilter === "JSE" ? JSE_STOCKS : (marketFilter === "US" ? usPool : [...JSE_STOCKS, ...usPool]);
+
+      let matches;
+      if (!q) {
+        matches = pool.filter(s => s.hasData).slice(0, 18);
+      } else {
+        const exact = [];
+        const starts = [];
+        const includes = [];
+        for (const s of pool) {
+          const t = s.ticker.toUpperCase();
+          const n = (s.name || "").toUpperCase();
+          if (t === q || t.replace("-", ".") === q) exact.push(s);
+          else if (t.startsWith(q)) starts.push(s);
+          else if (n.includes(q) || t.includes(q)) includes.push(s);
+          if (exact.length + starts.length + includes.length >= 40) break;
+        }
+        matches = [...exact, ...starts, ...includes].slice(0, 20);
+      }
 
       dropdown.innerHTML = "";
       matches.forEach(s => {
@@ -952,8 +1061,8 @@
         const exClass = s.exchange === "JSE" ? "jse" : "us";
         item.innerHTML = `
           <div class="res-left">
-            <span class="res-ticker">${s.ticker}</span>
-            <span class="res-name">${s.name} • ${s.sector}</span>
+            <span class="res-ticker">${s.ticker} ${s.hasData ? '<span class="tag-ready">Stmts Ready</span>' : ""}</span>
+            <span class="res-name">${s.name}</span>
           </div>
           <span class="res-exch ${exClass}">${s.exchange}</span>
         `;
@@ -967,8 +1076,8 @@
       });
 
       if (q.length >= 1) {
-        const cleanTicker = q.replace(/^(JSE:|NASDAQ:|NYSE:)/i, "").replace(/[^A-Z0-9.]/g, "");
-        if (cleanTicker) {
+        const cleanTicker = q.replace(/^(JSE:|NASDAQ:|NYSE:)/i, "").replace(/[^A-Z0-9.-]/g, "");
+        if (cleanTicker && matches.length < 5) {
           const customEx = marketFilter === "JSE" ? ["JSE"] : marketFilter === "US" ? ["NASDAQ", "NYSE"] : ["NASDAQ", "NYSE", "JSE"];
           customEx.forEach(ex => {
             const sym = `${ex}:${cleanTicker}`;
@@ -1017,7 +1126,9 @@
         document.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         activeStmt = btn.dataset.stmt;
-        if (dataCache.has(currentStock.symbol)) renderLinkedView(dataCache.get(currentStock.symbol));
+        selectedCell = null;
+        const cacheKey = currentStock.market === "JSE" ? `JSE:${currentStock.ticker}` : `US:${currentStock.ticker.replace(".", "-")}`;
+        if (dataCache.has(cacheKey)) renderLinkedView(dataCache.get(cacheKey));
         else loadLinkedStatements(currentStock);
       });
     });
@@ -1036,9 +1147,15 @@
     document.querySelectorAll(".exch-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const newExch = btn.dataset.exch;
-        const newSym = `${newExch}:${currentStock.ticker}`;
+        const newSym = `${newExch}:${currentStock.ticker.replace("-", ".")}`;
         const known = findStock(newSym);
-        selectStock(known || { symbol: newSym, ticker: currentStock.ticker, exchange: newExch, market: newExch === "JSE" ? "JSE" : "US", name: currentStock.ticker });
+        selectStock(known || {
+          symbol: newSym,
+          ticker: currentStock.ticker,
+          exchange: newExch,
+          market: newExch === "JSE" ? "JSE" : "US",
+          name: currentStock.name || currentStock.ticker
+        });
       });
     });
 
@@ -1051,6 +1168,7 @@
       renderQuickChips();
     });
 
+    loadUsDirectory().then(() => renderQuickChips());
     selectStock(currentStock);
   </script>
 </body>
