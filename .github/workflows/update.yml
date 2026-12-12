@@ -1,0 +1,44 @@
+name: Update Financial Statements
+
+on:
+  push:
+    paths:
+      - "fetch_financials.py"
+      - ".github/workflows/update.yml"
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      extra_ticker:
+        description: "Optional extra ticker (e.g. IBM or PIK.JO)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install --quiet requests yfinance
+
+      - name: Fetch SEC EDGAR & JSE financial statements
+        env:
+          EXTRA_TICKER: ${{ github.event.inputs.extra_ticker || '' }}
+        run: python fetch_financials.py
+
+      - name: Save financial data to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/
+          git diff --staged --quiet || git commit -m "Update SEC & JSE financial statements"
+          git push
