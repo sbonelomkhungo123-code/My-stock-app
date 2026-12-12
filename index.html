@@ -30,7 +30,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 32px;
+      padding-bottom: 36px;
     }
 
     header {
@@ -73,9 +73,7 @@
       font-weight: 600;
     }
 
-    .search-wrap {
-      position: relative;
-    }
+    .search-wrap { position: relative; }
 
     .search-input-box {
       display: flex;
@@ -87,9 +85,7 @@
       transition: border-color 0.2s;
     }
 
-    .search-input-box:focus-within {
-      border-color: var(--accent);
-    }
+    .search-input-box:focus-within { border-color: var(--accent); }
 
     .search-input-box input {
       width: 100%;
@@ -161,7 +157,6 @@
       border-bottom: 1px solid var(--border);
       cursor: pointer;
     }
-
     .result-item:last-child { border-bottom: none; }
     .result-item:active { background: var(--surface-2); }
 
@@ -273,10 +268,7 @@
       border-radius: 6px;
       cursor: pointer;
     }
-    .exch-btn.active {
-      border-color: var(--blue);
-      color: #93c5fd;
-    }
+    .exch-btn.active { border-color: var(--blue); color: #93c5fd; }
 
     .widget-box {
       margin-top: 10px;
@@ -289,8 +281,8 @@
 
     .tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
       margin-top: 12px;
       background: var(--surface);
       padding: 5px;
@@ -302,9 +294,9 @@
       background: transparent;
       border: none;
       color: var(--muted);
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
-      padding: 10px 6px;
+      padding: 10px 4px;
       border-radius: 9px;
       cursor: pointer;
     }
@@ -312,11 +304,14 @@
       background: var(--surface-2);
       color: var(--text);
     }
+    .tab-btn.highlight {
+      color: #6ee7b7;
+    }
 
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
-    .deep-links-card {
+    .card {
       margin-top: 12px;
       background: var(--surface);
       border: 1px solid var(--border);
@@ -324,16 +319,16 @@
       padding: 14px;
     }
 
-    .deep-links-card h3 {
+    .card h3 {
       margin: 0 0 6px;
-      font-size: 14px;
+      font-size: 15px;
     }
 
-    .deep-links-card p {
+    .card p {
       margin: 0 0 12px;
-      font-size: 12px;
+      font-size: 12.5px;
       color: var(--muted);
-      line-height: 1.45;
+      line-height: 1.48;
     }
 
     .link-grid {
@@ -356,9 +351,98 @@
       padding: 11px 10px;
       border-radius: 10px;
       text-align: center;
+      line-height: 1.3;
     }
-    .ext-link.full { grid-column: 1 / -1; background: var(--accent-soft); border-color: var(--accent); color: #6ee7b7; }
+    .ext-link.full {
+      grid-column: 1 / -1;
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #6ee7b7;
+    }
+    .ext-link.blue-full {
+      grid-column: 1 / -1;
+      background: rgba(59, 130, 246, 0.14);
+      border-color: rgba(59, 130, 246, 0.6);
+      color: #93c5fd;
+    }
     .ext-link:active { opacity: 0.75; }
+
+    .cagr-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field-group.full { grid-column: 1 / -1; }
+
+    .field-group label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .field-group input, .field-group textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: var(--text);
+      padding: 9px 10px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+    .field-group input:focus, .field-group textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .year-presets {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .yr-btn {
+      flex: 1;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .yr-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .cagr-results {
+      margin-top: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .metric-stat { display: flex; flex-direction: column; gap: 2px; }
+    .metric-stat span { font-size: 11px; color: var(--muted); }
+    .metric-stat strong { font-size: 15px; color: #6ee7b7; }
+    .save-status {
+      font-size: 11px;
+      color: var(--accent);
+      margin-top: 6px;
+      min-height: 15px;
+    }
   </style>
 </head>
 <body>
@@ -390,14 +474,14 @@
   </header>
 
   <main>
-    <div class="section-label" id="chipsLabel">Watchlist & Popular Stocks</div>
+    <div class="section-label">Watchlist &amp; Popular Stocks</div>
     <div class="chips-scroll" id="quickChips"></div>
 
     <div class="stock-header-card">
       <div class="stock-top">
         <div>
           <h1 class="stock-name" id="stockName">Standard Bank Group</h1>
-          <div class="stock-sub" id="stockSub">JSE:SBK • South Africa</div>
+          <div class="stock-sub" id="stockSub">JSE:SBK • South Africa (JSE)</div>
         </div>
         <button class="star-btn" id="starBtn">☆ Save</button>
       </div>
@@ -413,25 +497,93 @@
     <div class="widget-box" id="symbolInfoBox"></div>
 
     <div class="tabs">
-      <button class="tab-btn active" data-tab="financials">📊 Financials</button>
+      <button class="tab-btn active" data-tab="financials">📊 5Y Stats</button>
+      <button class="tab-btn highlight" data-tab="history">🕰️ 10–15Y</button>
       <button class="tab-btn" data-tab="chart">📈 Chart</button>
-      <button class="tab-btn" data-tab="profile">🏢 Profile</button>
+      <button class="tab-btn" data-tab="profile">🏢 Info</button>
     </div>
 
+    <!-- TAB 1: Live 5-Year TradingView Financials -->
     <section id="tab-financials" class="tab-panel active">
       <div class="widget-box" id="financialsBox"></div>
-
-      <div class="deep-links-card">
-        <h3>📑 Full Multi-Year Financial Statements</h3>
-        <p>Want every line item across annual &amp; quarterly reports? Open the full detailed statements for <strong id="linkTickerLabel">JSE:SBK</strong>:</p>
-        <div class="link-grid" id="statementLinks"></div>
+      <div class="card">
+        <h3>Need 10–15 Years of History?</h3>
+        <p>TradingView’s free widget shows the past ~5 years. Tap the <strong>🕰️ 10–15Y</strong> tab above to view 10–15+ year statements and calculate long-term growth.</p>
       </div>
     </section>
 
+    <!-- TAB 2: 10–15 Year Financial Statements & Analyzer -->
+    <section id="tab-history" class="tab-panel">
+      <div class="card">
+        <h3>🕰️ 10–15+ Year Financial Statements</h3>
+        <p id="historyDesc">Open long-term historical financial statements (10–15+ years) for <strong>JSE:SBK</strong>:</p>
+        <div class="link-grid" id="historyLinks"></div>
+      </div>
+
+      <div class="card">
+        <h3>📐 10–15 Year Growth (CAGR) &amp; Notes</h3>
+        <p>Compare numbers from 10 or 15 years ago vs. today to measure real long-term compounding (saved automatically per stock):</p>
+
+        <div class="year-presets">
+          <button class="yr-btn active" data-yrs="10">10 Years</button>
+          <button class="yr-btn" data-yrs="13">13 Years</button>
+          <button class="yr-btn" data-yrs="15">15 Years</button>
+        </div>
+
+        <div class="cagr-grid">
+          <div class="field-group">
+            <label>Years Back</label>
+            <input id="calcYears" type="number" min="1" max="40" value="10" />
+          </div>
+          <div class="field-group">
+            <label>Currency / Unit</label>
+            <input id="calcUnit" type="text" placeholder="e.g. R Billions / $B" />
+          </div>
+
+          <div class="field-group">
+            <label>Past Revenue (10–15Y ago)</label>
+            <input id="revPast" type="number" step="any" placeholder="e.g. 85.2" />
+          </div>
+          <div class="field-group">
+            <label>Latest Revenue</label>
+            <input id="revNow" type="number" step="any" placeholder="e.g. 185.7" />
+          </div>
+
+          <div class="field-group">
+            <label>Past Profit or EPS</label>
+            <input id="epsPast" type="number" step="any" placeholder="e.g. 11.4" />
+          </div>
+          <div class="field-group">
+            <label>Latest Profit or EPS</label>
+            <input id="epsNow" type="number" step="any" placeholder="e.g. 26.8" />
+          </div>
+
+          <div class="field-group full">
+            <label>My Research Notes for this Stock</label>
+            <textarea id="stockNotes" rows="3" placeholder="e.g. Consistent dividend grower, low debt, strong ROE over 15 years..."></textarea>
+          </div>
+        </div>
+
+        <div class="cagr-results">
+          <div class="metric-stat">
+            <span>Revenue Annual Growth</span>
+            <strong id="revCagrOut">—</strong>
+          </div>
+          <div class="metric-stat">
+            <span>Profit / EPS Annual Growth</span>
+            <strong id="epsCagrOut">—</strong>
+          </div>
+        </div>
+        <div class="save-status" id="saveStatus"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Chart -->
     <section id="tab-chart" class="tab-panel">
       <div class="widget-box" id="chartBox"></div>
     </section>
 
+    <!-- TAB 4: Profile -->
     <section id="tab-profile" class="tab-panel">
       <div class="widget-box" id="profileBox"></div>
     </section>
@@ -452,9 +604,15 @@
       { symbol: "JSE:VOD", ticker: "VOD", exchange: "JSE", market: "JSE", name: "Vodacom Group", sector: "Telecoms" },
       { symbol: "JSE:SOL", ticker: "SOL", exchange: "JSE", market: "JSE", name: "Sasol Ltd", sector: "Energy & Chemicals" },
       { symbol: "JSE:BHG", ticker: "BHG", exchange: "JSE", market: "JSE", name: "BHP Group Ltd", sector: "Mining" },
+      { symbol: "JSE:BTI", ticker: "BTI", exchange: "JSE", market: "JSE", name: "British American Tobacco", sector: "Consumer Staples" },
+      { symbol: "JSE:ANH", ticker: "ANH", exchange: "JSE", market: "JSE", name: "AB InBev", sector: "Beverages" },
+      { symbol: "JSE:GLN", ticker: "GLN", exchange: "JSE", market: "JSE", name: "Glencore plc", sector: "Mining & Commodities" },
       { symbol: "JSE:AGL", ticker: "AGL", exchange: "JSE", market: "JSE", name: "Anglo American plc", sector: "Mining" },
+      { symbol: "JSE:ANG", ticker: "ANG", exchange: "JSE", market: "JSE", name: "AngloGold Ashanti", sector: "Gold Mining" },
       { symbol: "JSE:CFR", ticker: "CFR", exchange: "JSE", market: "JSE", name: "Richemont", sector: "Luxury Goods" },
-      { symbol: "JSE:BID", ticker: "BID", exchange: "JSE", market: "JSE", name: "Bid Corporation (Bidcorp)", sector: "Foodservice" },
+      { symbol: "JSE:VAL", ticker: "VAL", exchange: "JSE", market: "JSE", name: "Valterra Platinum", sector: "Platinum Mining" },
+      { symbol: "JSE:S32", ticker: "S32", exchange: "JSE", market: "JSE", name: "South32 Ltd", sector: "Mining" },
+      { symbol: "JSE:BID", ticker: "BID", exchange: "JSE", market: "JSE", name: "Bidcorp (Bid Corporation)", sector: "Foodservice" },
       { symbol: "JSE:BVT", ticker: "BVT", exchange: "JSE", market: "JSE", name: "Bidvest Group", sector: "Industrial" },
       { symbol: "JSE:DSY", ticker: "DSY", exchange: "JSE", market: "JSE", name: "Discovery Ltd", sector: "Insurance" },
       { symbol: "JSE:SLM", ticker: "SLM", exchange: "JSE", market: "JSE", name: "Sanlam Ltd", sector: "Insurance" },
@@ -471,6 +629,7 @@
       { symbol: "JSE:SPP", ticker: "SPP", exchange: "JSE", market: "JSE", name: "The SPAR Group", sector: "Retail" },
       { symbol: "JSE:TBS", ticker: "TBS", exchange: "JSE", market: "JSE", name: "Tiger Brands", sector: "Consumer Goods" },
       { symbol: "JSE:AVI", ticker: "AVI", exchange: "JSE", market: "JSE", name: "AVI Ltd", sector: "Consumer Goods" },
+      { symbol: "JSE:ARL", ticker: "ARL", exchange: "JSE", market: "JSE", name: "Astral Foods", sector: "Food Production" },
       { symbol: "JSE:GFI", ticker: "GFI", exchange: "JSE", market: "JSE", name: "Gold Fields Ltd", sector: "Gold Mining" },
       { symbol: "JSE:HAR", ticker: "HAR", exchange: "JSE", market: "JSE", name: "Harmony Gold", sector: "Gold Mining" },
       { symbol: "JSE:SSW", ticker: "SSW", exchange: "JSE", market: "JSE", name: "Sibanye Stillwater", sector: "Precious Metals" },
@@ -483,17 +642,22 @@
       { symbol: "JSE:NTC", ticker: "NTC", exchange: "JSE", market: "JSE", name: "Netcare Ltd", sector: "Healthcare" },
       { symbol: "JSE:GRT", ticker: "GRT", exchange: "JSE", market: "JSE", name: "Growthpoint Properties", sector: "REIT" },
       { symbol: "JSE:RDF", ticker: "RDF", exchange: "JSE", market: "JSE", name: "Redefine Properties", sector: "REIT" },
+      { symbol: "JSE:SPG", ticker: "SPG", exchange: "JSE", market: "JSE", name: "Super Group Ltd", sector: "Transport & Logistics" },
+      { symbol: "JSE:KST", ticker: "KST", exchange: "JSE", market: "JSE", name: "PSG Financial Services", sector: "Financial Services" },
+      { symbol: "JSE:PPE", ticker: "PPE", exchange: "JSE", market: "JSE", name: "Purple Group (EasyEquities)", sector: "Fintech" },
+      { symbol: "JSE:CSB", ticker: "CSB", exchange: "JSE", market: "JSE", name: "Cashbuild Ltd", sector: "Retail" },
+      { symbol: "JSE:AFH", ticker: "AFH", exchange: "JSE", market: "JSE", name: "Alexforbes Group", sector: "Financial Services" },
       { symbol: "JSE:SAP", ticker: "SAP", exchange: "JSE", market: "JSE", name: "Sappi Ltd", sector: "Pulp & Paper" },
       { symbol: "JSE:JSE", ticker: "JSE", exchange: "JSE", market: "JSE", name: "JSE Ltd", sector: "Financial Exchange" },
 
       // USA Popular Stocks
-      { symbol: "NASDAQ:AAPL", ticker: "AAPL", exchange: "NASDAQ", market: "US", name: "Apple Inc.", sector: "Technology" },
-      { symbol: "NASDAQ:MSFT", ticker: "MSFT", exchange: "NASDAQ", market: "US", name: "Microsoft Corp.", sector: "Technology" },
+      { symbol: "NASDAQ:AAPL", ticker: "AAPL", exchange: "NASDAQ", market: "US", name: "Apple Inc.", sector: "Technology", mtSlug: "apple" },
+      { symbol: "NASDAQ:MSFT", ticker: "MSFT", exchange: "NASDAQ", market: "US", name: "Microsoft Corp.", sector: "Technology", mtSlug: "microsoft" },
       { symbol: "NASDAQ:NVDA", ticker: "NVDA", exchange: "NASDAQ", market: "US", name: "NVIDIA Corp.", sector: "Semiconductors" },
       { symbol: "NASDAQ:GOOGL", ticker: "GOOGL", exchange: "NASDAQ", market: "US", name: "Alphabet Inc.", sector: "Technology" },
       { symbol: "NASDAQ:AMZN", ticker: "AMZN", exchange: "NASDAQ", market: "US", name: "Amazon.com Inc.", sector: "E-Commerce & Cloud" },
       { symbol: "NASDAQ:META", ticker: "META", exchange: "NASDAQ", market: "US", name: "Meta Platforms", sector: "Technology" },
-      { symbol: "NASDAQ:TSLA", ticker: "TSLA", exchange: "NASDAQ", market: "US", name: "Tesla Inc.", sector: "Automotive & Energy" },
+      { symbol: "NASDAQ:TSLA", ticker: "TSLA", exchange: "NASDAQ", market: "US", name: "Tesla Inc.", sector: "Automotive & Energy", mtSlug: "tesla" },
       { symbol: "NYSE:BRK.B", ticker: "BRK.B", exchange: "NYSE", market: "US", name: "Berkshire Hathaway", sector: "Conglomerate" },
       { symbol: "NYSE:JPM", ticker: "JPM", exchange: "NYSE", market: "US", name: "JPMorgan Chase", sector: "Banking" },
       { symbol: "NYSE:V", ticker: "V", exchange: "NYSE", market: "US", name: "Visa Inc.", sector: "Payments" },
@@ -509,7 +673,7 @@
       { symbol: "NASDAQ:AMD", ticker: "AMD", exchange: "NASDAQ", market: "US", name: "Advanced Micro Devices", sector: "Semiconductors" },
       { symbol: "NASDAQ:AVGO", ticker: "AVGO", exchange: "NASDAQ", market: "US", name: "Broadcom Inc.", sector: "Semiconductors" },
       { symbol: "NYSE:ORCL", ticker: "ORCL", exchange: "NYSE", market: "US", name: "Oracle Corp.", sector: "Software" },
-      { symbol: "NYSE:CRM", ticker: "CRM", exchange: "NYSE", market: "US", name: "Salesforce Inc.", sector: "Software" },
+      { symbol: "NYSE:CRM", ticker: "CRM", exchange: "NYSE", market: "US", name: "Salesforce Inc.", sector: "Software", mtSlug: "salesforce" },
       { symbol: "NASDAQ:ADBE", ticker: "ADBE", exchange: "NASDAQ", market: "US", name: "Adobe Inc.", sector: "Software" },
       { symbol: "NASDAQ:PLTR", ticker: "PLTR", exchange: "NASDAQ", market: "US", name: "Palantir Technologies", sector: "AI & Software" },
       { symbol: "NYSE:XOM", ticker: "XOM", exchange: "NYSE", market: "US", name: "Exxon Mobil Corp.", sector: "Energy" },
@@ -541,7 +705,8 @@
     }
 
     let watchlist = safeGetStorage("stock_watchlist_v1", ["JSE:SBK", "JSE:NPN", "NASDAQ:AAPL"]);
-    let currentStock = safeGetStorage("last_stock_v1", STOCKS[2]); // Default JSE:SBK
+    let stockNotesMap = safeGetStorage("stock_notes_v1", {});
+    let currentStock = safeGetStorage("last_stock_v1", STOCKS[2]);
     let marketFilter = "ALL";
     let activeTab = "financials";
     let loadedTabsForSymbol = {};
@@ -582,7 +747,6 @@
       document.getElementById("stockName").textContent = stock.name || stock.ticker;
       const countryLabel = stock.exchange === "JSE" ? "South Africa (JSE)" : `USA (${stock.exchange})`;
       document.getElementById("stockSub").textContent = `${stock.symbol} • ${countryLabel}`;
-      document.getElementById("linkTickerLabel").textContent = stock.symbol;
 
       document.querySelectorAll(".exch-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.exch === stock.exchange);
@@ -590,7 +754,7 @@
 
       updateStarButton();
       renderQuickChips();
-      renderStatementLinks(stock);
+      renderHistoryPanel(stock);
 
       mountTradingViewWidget(
         document.getElementById("symbolInfoBox"),
@@ -671,22 +835,153 @@
       }
     }
 
-    function renderStatementLinks(stock) {
+    function renderHistoryPanel(stock) {
+      const isJSE = stock.exchange === "JSE";
       const tvSym = stock.symbol.replace(":", "-");
-      const yahooTicker = stock.exchange === "JSE" ? `${stock.ticker}.JO` : stock.ticker.replace(".", "-");
-      const filingsUrl = stock.exchange === "JSE"
-        ? `https://www.sharedata.co.za/v2/Scripts/Home.aspx?c=${encodeURIComponent(stock.ticker)}`
-        : `https://www.sec.gov/edgar/browse/?CIK=${encodeURIComponent(stock.ticker)}`;
-      const filingsLabel = stock.exchange === "JSE" ? "🇿🇦 ShareData / JSE Info" : "🇺🇸 SEC EDGAR Filings";
+      const yahooTicker = isJSE ? `${stock.ticker}.JO` : stock.ticker.replace(".", "-");
+      const roicTicker = isJSE ? `${stock.ticker}.JO` : stock.ticker;
+      const companyLabel = stock.name && stock.name !== stock.ticker ? stock.name : stock.ticker;
 
-      document.getElementById("statementLinks").innerHTML = `
-        <a class="ext-link" href="https://www.tradingview.com/symbols/${tvSym}/financials-income-statement/" target="_blank" rel="noopener">📄 Income Statement</a>
-        <a class="ext-link" href="https://www.tradingview.com/symbols/${tvSym}/financials-balance-sheet/" target="_blank" rel="noopener">⚖️ Balance Sheet</a>
-        <a class="ext-link" href="https://www.tradingview.com/symbols/${tvSym}/financials-cash-flow/" target="_blank" rel="noopener">💵 Cash Flow</a>
-        <a class="ext-link" href="${filingsUrl}" target="_blank" rel="noopener">${filingsLabel}</a>
-        <a class="ext-link full" href="https://finance.yahoo.com/quote/${encodeURIComponent(yahooTicker)}/financials/" target="_blank" rel="noopener">📊 Open Full Tables on Yahoo Finance (${yahooTicker})</a>
-      `;
+      document.getElementById("historyDesc").innerHTML = isJSE
+        ? `Free <strong>10–13+ year</strong> historical data &amp; annual report archives for <strong>${stock.symbol}</strong>:`
+        : `Free <strong>15–20+ year</strong> historical financial statements &amp; filings for <strong>${stock.symbol}</strong>:`;
+
+      const linksEl = document.getElementById("historyLinks");
+
+      if (isJSE) {
+        const pdfQuery = encodeURIComponent(`"${companyLabel}" "annual report" OR "integrated report" filetype:pdf`);
+        const arSearch = encodeURIComponent(`site:annualreports.com "${companyLabel}"`);
+        linksEl.innerHTML = `
+          <a class="ext-link full" href="https://www.roic.ai/quote/${encodeURIComponent(roicTicker)}" target="_blank" rel="noopener">
+            🕰️ ROIC.AI 13-Year Overview (2014–2026) • ${roicTicker}
+          </a>
+          <a class="ext-link" href="https://www.google.com/search?q=${pdfQuery}" target="_blank" rel="noopener">
+            📄 10–15Y Annual Report PDFs
+          </a>
+          <a class="ext-link" href="https://www.google.com/search?q=${arSearch}" target="_blank" rel="noopener">
+            📚 AnnualReports.com Archive
+          </a>
+          <a class="ext-link" href="https://www.moneyweb.co.za/tools-and-data/annual-reports/" target="_blank" rel="noopener">
+            🇿🇦 Moneyweb Annual Reports
+          </a>
+          <a class="ext-link" href="https://stockanalysis.com/quote/jse/${encodeURIComponent(stock.ticker)}/financials/" target="_blank" rel="noopener">
+            📊 StockAnalysis (5Y Tables)
+          </a>
+          <a class="ext-link" href="https://www.tradingview.com/symbols/${tvSym}/financials-income-statement/" target="_blank" rel="noopener">
+            📄 TradingView Income Stmt
+          </a>
+          <a class="ext-link" href="https://finance.yahoo.com/quote/${encodeURIComponent(yahooTicker)}/financials/" target="_blank" rel="noopener">
+            🟣 Yahoo Finance (${yahooTicker})
+          </a>
+        `;
+      } else {
+        const slug = stock.mtSlug;
+        const incUrl = slug
+          ? `https://www.macrotrends.net/stocks/charts/${encodeURIComponent(stock.ticker)}/${slug}/income-statement`
+          : `https://www.google.com/search?q=${encodeURIComponent(`site:macrotrends.net/stocks/charts/${stock.ticker} "income statement"`)}`;
+        const balUrl = slug
+          ? `https://www.macrotrends.net/stocks/charts/${encodeURIComponent(stock.ticker)}/${slug}/balance-sheet`
+          : `https://www.google.com/search?q=${encodeURIComponent(`site:macrotrends.net/stocks/charts/${stock.ticker} "balance sheet"`)}`;
+        const cfUrl = slug
+          ? `https://www.macrotrends.net/stocks/charts/${encodeURIComponent(stock.ticker)}/${slug}/cash-flow-statement`
+          : `https://www.google.com/search?q=${encodeURIComponent(`site:macrotrends.net/stocks/charts/${stock.ticker} "cash flow statement"`)}`;
+        const ratioUrl = slug
+          ? `https://www.macrotrends.net/stocks/charts/${encodeURIComponent(stock.ticker)}/${slug}/financial-ratios`
+          : `https://www.google.com/search?q=${encodeURIComponent(`site:macrotrends.net/stocks/charts/${stock.ticker} "financial ratios"`)}`;
+
+        linksEl.innerHTML = `
+          <a class="ext-link full" href="${incUrl}" target="_blank" rel="noopener">
+            📄 Macrotrends 15-Year Income Statement (${stock.ticker})
+          </a>
+          <a class="ext-link" href="${balUrl}" target="_blank" rel="noopener">
+            ⚖️ 15Y Balance Sheet
+          </a>
+          <a class="ext-link" href="${cfUrl}" target="_blank" rel="noopener">
+            💵 15Y Cash Flow
+          </a>
+          <a class="ext-link" href="${ratioUrl}" target="_blank" rel="noopener">
+            📐 15Y Financial Ratios
+          </a>
+          <a class="ext-link" href="https://www.roic.ai/quote/${encodeURIComponent(roicTicker)}" target="_blank" rel="noopener">
+            🕰️ ROIC.AI 13+ Year Summary
+          </a>
+          <a class="ext-link blue-full" href="https://www.sec.gov/edgar/browse/?CIK=${encodeURIComponent(stock.ticker)}" target="_blank" rel="noopener">
+            🏛️ SEC EDGAR Official 10-K Filings (20+ Years)
+          </a>
+        `;
+      }
+
+      loadNotesForStock(stock.symbol);
     }
+
+    // 10-15Y CAGR & Notes Logic
+    const calcYears = document.getElementById("calcYears");
+    const calcUnit = document.getElementById("calcUnit");
+    const revPast = document.getElementById("revPast");
+    const revNow = document.getElementById("revNow");
+    const epsPast = document.getElementById("epsPast");
+    const epsNow = document.getElementById("epsNow");
+    const stockNotes = document.getElementById("stockNotes");
+    const revCagrOut = document.getElementById("revCagrOut");
+    const epsCagrOut = document.getElementById("epsCagrOut");
+    const saveStatus = document.getElementById("saveStatus");
+
+    function computeCAGR(past, now, yrs) {
+      if (isNaN(past) || isNaN(now) || isNaN(yrs) || yrs <= 0) return "—";
+      if (past <= 0 || now <= 0) return "N/A (≤ 0 base)";
+      const cagr = (Math.pow(now / past, 1 / yrs) - 1) * 100;
+      const mult = now / past;
+      const sign = cagr >= 0 ? "+" : "";
+      return `${sign}${cagr.toFixed(1)}% / yr (${mult.toFixed(2)}x)`;
+    }
+
+    function updateCagrOutputs() {
+      const y = parseFloat(calcYears.value);
+      revCagrOut.textContent = computeCAGR(parseFloat(revPast.value), parseFloat(revNow.value), y);
+      epsCagrOut.textContent = computeCAGR(parseFloat(epsPast.value), parseFloat(epsNow.value), y);
+      document.querySelectorAll(".yr-btn").forEach(b => {
+        b.classList.toggle("active", parseInt(b.dataset.yrs, 10) === parseInt(calcYears.value, 10));
+      });
+    }
+
+    function loadNotesForStock(sym) {
+      const saved = stockNotesMap[sym] || {};
+      calcYears.value = saved.years || 10;
+      calcUnit.value = saved.unit || (sym.startsWith("JSE:") ? "ZAR Billions" : "USD Billions");
+      revPast.value = saved.revPast ?? "";
+      revNow.value = saved.revNow ?? "";
+      epsPast.value = saved.epsPast ?? "";
+      epsNow.value = saved.epsNow ?? "";
+      stockNotes.value = saved.notes || "";
+      saveStatus.textContent = "";
+      updateCagrOutputs();
+    }
+
+    function saveNotesForCurrentStock() {
+      stockNotesMap[currentStock.symbol] = {
+        years: calcYears.value,
+        unit: calcUnit.value,
+        revPast: revPast.value,
+        revNow: revNow.value,
+        epsPast: epsPast.value,
+        epsNow: epsNow.value,
+        notes: stockNotes.value
+      };
+      safeSetStorage("stock_notes_v1", stockNotesMap);
+      updateCagrOutputs();
+      saveStatus.textContent = "✓ Saved on device";
+    }
+
+    [calcYears, calcUnit, revPast, revNow, epsPast, epsNow, stockNotes].forEach(el => {
+      el.addEventListener("input", saveNotesForCurrentStock);
+    });
+
+    document.querySelectorAll(".yr-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        calcYears.value = btn.dataset.yrs;
+        saveNotesForCurrentStock();
+      });
+    });
 
     function updateStarButton() {
       const saved = watchlist.includes(currentStock.symbol);
@@ -749,7 +1044,6 @@
         dropdown.appendChild(item);
       });
 
-      // Allow loading ANY custom ticker not in the quick list
       if (q.length >= 1) {
         const cleanTicker = q.replace(/^(JSE:|NASDAQ:|NYSE:)/i, "").replace(/[^A-Z0-9.]/g, "");
         if (cleanTicker) {
