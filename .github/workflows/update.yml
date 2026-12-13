@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "fetch_financials.py"
+      - "sec_edgar.py"
       - ".github/workflows/update.yml"
   schedule:
     - cron: "0 6 * * 1"
@@ -33,6 +34,7 @@ jobs:
       - name: Fetch SEC EDGAR & JSE financial statements
         env:
           EXTRA_TICKER: ${{ github.event.inputs.extra_ticker || '' }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT || '' }}
         run: python fetch_financials.py
 
       - name: Save financial data to repo
