@@ -260,13 +260,13 @@ def _pick_better(prev, val, prio, filed, end, tag, accn, is_amend):
     if prev is None:
         return True
     _, prev_p, prev_filed, _, _, _, prev_amend = prev
-    # Prefer newer amendments or newer filings for the exact same period; otherwise higher tag priority
-    if is_amend and not prev_amend and filed >= prev_filed:
-        return True
     if prio < prev_p:
         return True
-    if prio == prev_p and filed > prev_filed:
-        return True
+    if prio == prev_p:
+        if is_amend and not prev_amend and filed >= prev_filed:
+            return True
+        if filed > prev_filed:
+            return True
     return False
 
 
@@ -300,41 +300,47 @@ def extract_metric_all_periods(facts, ns, unit, use_abs, tag_list, is_instant):
             accn = str(item.get("accn", ""))
             fp = str(item.get("fp", "")).upper()
             is_amend = form.endswith("/A")
-            yr = adj_fiscal_year(end)
+            try:
+                yr = adj_fiscal_year(end)
+            except Exception:
+                continue
             tag_full = f"{ns}:{tag}"
             cand = (v, prio, filed, end[:10], tag_full, accn, is_amend)
 
             if is_instant:
                 if form in ("10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"):
                     if not fp or fp == "FY":
-                        if _pick_better(ann.get(yr), *cand[1:]):
+                        if _pick_better(ann.get(yr), *cand):
                             ann[yr] = cand
                         qk = f"{yr}-Q4"
-                        if _pick_better(q_inst.get(qk), *cand[1:]):
+                        if _pick_better(q_inst.get(qk), *cand):
                             q_inst[qk] = cand
                 elif form in ("10-Q", "10-Q/A") and fp in ("Q1", "Q2", "Q3"):
                     qk = f"{yr}-{fp}"
-                    if _pick_better(q_inst.get(qk), *cand[1:]):
+                    if _pick_better(q_inst.get(qk), *cand):
                         q_inst[qk] = cand
             else:
                 start = item.get("start")
                 if not start:
                     continue
-                days = (datetime.strptime(end[:10], "%Y-%m-%d") - datetime.strptime(start[:10], "%Y-%m-%d")).days
+                try:
+                    days = (datetime.strptime(end[:10], "%Y-%m-%d") - datetime.strptime(start[:10], "%Y-%m-%d")).days
+                except Exception:
+                    continue
                 if 300 <= days <= 400 and form in ("10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"):
-                    if _pick_better(ann.get(yr), *cand[1:]):
+                    if _pick_better(ann.get(yr), *cand):
                         ann[yr] = cand
-                    if _pick_better(dur_12m.get(yr), *cand[1:]):
+                    if _pick_better(dur_12m.get(yr), *cand):
                         dur_12m[yr] = cand
                 elif 70 <= days <= 110 and fp in ("Q1", "Q2", "Q3", "Q4"):
                     qk = f"{yr}-{fp}"
-                    if _pick_better(dur_3m.get(qk), *cand[1:]):
+                    if _pick_better(dur_3m.get(qk), *cand):
                         dur_3m[qk] = cand
                 elif 160 <= days <= 200 and fp == "Q2":
-                    if _pick_better(ytd_6m.get(yr), *cand[1:]):
+                    if _pick_better(ytd_6m.get(yr), *cand):
                         ytd_6m[yr] = cand
                 elif 250 <= days <= 295 and fp == "Q3":
-                    if _pick_better(ytd_9m.get(yr), *cand[1:]):
+                    if _pick_better(ytd_9m.get(yr), *cand):
                         ytd_9m[yr] = cand
 
     return ann, q_inst, dur_3m, ytd_6m, ytd_9m, dur_12m
@@ -387,7 +393,6 @@ def apply_derived_lines(inc, bal, cf, meta, tags, periods, template):
             tags.setdefault(key, formula)
 
     for y in periods:
-        # Income Statement derived subtotals
         rev = inc.get("revenue", {}).get(y)
         cor = inc.get("costOfRevenue", {}).get(y)
         if template not in ("bank", "insurance") and rev is not None and cor is not None:
@@ -412,12 +417,10 @@ def apply_derived_lines(inc, bal, cf, meta, tags, periods, template):
         if net_i is not None and tax is not None:
             set_calc(inc, "income", "pretaxInc", y, net_i + tax, "Calculated: Net Income + Income Tax Expense")
 
-        # Derived Q4/period Diluted EPS if missing
         dsh = inc.get("dilutedShares", {}).get(y)
         if net_i is not None and dsh and dsh > 0:
             set_calc(inc, "income", "eps", y, net_i / dsh, "Calculated: Net Income / Diluted Shares")
 
-        # Balance Sheet derived lines
         c = bal.get("cash", {}).get(y)
         sti = bal.get("stInvestments", {}).get(y)
         comb = bal.get("cashAndStInv", {}).get(y)
@@ -452,7 +455,6 @@ def apply_derived_lines(inc, bal, cf, meta, tags, periods, template):
         if liab is not None and eq is not None:
             set_calc(bal, "balance", "totalLiabilitiesAndEquity", y, liab + eq + temp_eq, "Calculated: Total Liabilities + Equity")
 
-        # Cash Flow derived lines
         ocf = cf.get("ocf", {}).get(y)
         capex = cf.get("capex", {}).get(y)
         if ocf is not None and capex is not None:
@@ -592,7 +594,6 @@ def fetch_us_sec_complete(tick, name, cik):
         raw_q = {}
         for mkey, (unit, use_abs, tag_list) in tag_dict.items():
             ann, q_inst, d3, y6, y9, d12 = extract_metric_all_periods(facts, ns, unit, use_abs, tag_list, is_instant)
-            # Annual
             s_ann = {}
             for y, cand in ann.items():
                 s_ann[y] = cand[0]
@@ -604,7 +605,6 @@ def fetch_us_sec_complete(tick, name, cik):
                 ann_years.add(y)
             out[stmt_name][mkey] = s_ann
 
-            # Quarterly
             if is_instant:
                 s_q = {}
                 for qk, cand in q_inst.items():
@@ -626,15 +626,10 @@ def fetch_us_sec_complete(tick, name, cik):
                     q_periods.add(qk)
         return raw_q
 
-    q_inc = process_group("income", INCOME_TAGS, False)
-    q_bal = process_group("balance", BALANCE_TAGS, True)
-    q_cf = process_group("cashflow", CASHFLOW_TAGS, False)
+    out["quarterly"]["income"] = process_group("income", INCOME_TAGS, False)
+    out["quarterly"]["balance"] = process_group("balance", BALANCE_TAGS, True)
+    out["quarterly"]["cashflow"] = process_group("cashflow", CASHFLOW_TAGS, False)
 
-    out["quarterly"]["income"] = q_inc
-    out["quarterly"]["balance"] = q_bal
-    out["quarterly"]["cashflow"] = q_cf
-
-    # Combine investment purchases & sales into net investPurchasesSales
     for tgt, meta_tgt, pset in (
         (out["cashflow"], out["meta"]["cashflow"], ann_years),
         (out["quarterly"]["cashflow"], out["quarterly"]["meta"]["cashflow"], q_periods),
@@ -648,7 +643,6 @@ def fetch_us_sec_complete(tick, name, cik):
                 meta_tgt.setdefault("investPurchasesSales", {})[p] = "C"
         tgt["investPurchasesSales"] = net_inv
 
-    # Handle totalDebtAlt fallback before derived lines
     for b_tgt, m_tgt, pset in (
         (out["balance"], out["meta"]["balance"], ann_years),
         (out["quarterly"]["balance"], out["quarterly"]["meta"]["balance"], q_periods),
