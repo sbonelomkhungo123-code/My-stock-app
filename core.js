@@ -64,7 +64,9 @@ const STMT_METRICS = {
     { key: "interestExpense", label: "Interest Expense" },
     { key: "pretaxInc", label: "Income Before Taxes", highlight: true },
     { key: "taxExpense", label: "Income Tax Expense" },
-    { key: "netInc", label: "Net Income", core: true, highlight: true },
+    { key: "consolidatedNetInc", label: "Net Income (Consolidated)", highlight: true },
+    { key: "nciNetInc", label: "Attributable to Noncontrolling Int." },
+    { key: "netInc", label: "Net Income (Attributable to Parent)", core: true, highlight: true },
     { key: "basicEps", label: "Basic EPS", perShare: true },
     { key: "eps", label: "Diluted EPS", perShare: true, core: true },
     { key: "basicShares", label: "Avg. Basic Shares", isShares: true },
@@ -93,7 +95,9 @@ const STMT_METRICS = {
     { key: "liabilities", label: "Total Liabilities", core: true, highlight: true },
     { key: "debt", label: "Total Debt", core: true },
     { key: "retainedEarnings", label: "Retained Earnings" },
-    { key: "equity", label: "Shareholders' Equity", core: true, highlight: true },
+    { key: "equity", label: "Parent Stockholders' Equity", core: true, highlight: true },
+    { key: "nciEquity", label: "Noncontrolling Interests (Equity)" },
+    { key: "totalEquity", label: "Total Equity (Incl. NCI)", highlight: true },
     { key: "totalLiabilitiesAndEquity", label: "Total Liabilities & Equity", highlight: true }
   ],
   cashflow: [
