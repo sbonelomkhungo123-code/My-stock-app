@@ -52,23 +52,24 @@ const FALLBACK_US = [
 
 const STMT_METRICS = {
   income: [
-    { key: "revenue", label: "Revenue", core: true },
+    { key: "revenue", label: "Revenue", core: true, highlight: true },
     { key: "costOfRevenue", label: "Cost of Revenue" },
-    { key: "grossProfit", label: "Gross Profit", core: true },
+    { key: "grossProfit", label: "Gross Profit", core: true, highlight: true },
     { key: "rd", label: "Research & Development" },
     { key: "sga", label: "Selling, General & Admin" },
     { key: "da", label: "Depreciation & Amortisation" },
     { key: "opEx", label: "Operating Expenses" },
-    { key: "opInc", label: "Operating Income", core: true },
+    { key: "opInc", label: "Operating Income (EBIT)", core: true, highlight: true },
     { key: "interestIncome", label: "Interest Income" },
     { key: "interestExpense", label: "Interest Expense" },
-    { key: "pretaxInc", label: "Income Before Taxes" },
+    { key: "pretaxInc", label: "Income Before Taxes", highlight: true },
     { key: "taxExpense", label: "Income Tax Expense" },
-    { key: "netInc", label: "Net Income", core: true },
+    { key: "netInc", label: "Net Income", core: true, highlight: true },
     { key: "basicEps", label: "Basic EPS", perShare: true },
     { key: "eps", label: "Diluted EPS", perShare: true, core: true },
-    { key: "basicShares", label: "Weighted Avg. Basic Shares", isShares: true },
-    { key: "dilutedShares", label: "Weighted Avg. Diluted Shares", isShares: true }
+    { key: "basicShares", label: "Avg. Basic Shares", isShares: true },
+    { key: "dilutedShares", label: "Avg. Diluted Shares", isShares: true },
+    { key: "ebitda", label: "EBITDA", highlight: true }
   ],
   balance: [
     { key: "cash", label: "Cash & Cash Equivalents", core: true },
@@ -77,47 +78,47 @@ const STMT_METRICS = {
     { key: "receivables", label: "Accounts Receivable" },
     { key: "inventory", label: "Inventory" },
     { key: "otherCurrentAssets", label: "Other Current Assets" },
-    { key: "currentAssets", label: "Total Current Assets" },
+    { key: "currentAssets", label: "Total Current Assets", highlight: true },
     { key: "ppe", label: "Property, Plant & Equipment" },
     { key: "goodwill", label: "Goodwill" },
     { key: "intangibles", label: "Intangible Assets" },
     { key: "otherAssets", label: "Other Assets" },
-    { key: "assets", label: "Total Assets", core: true },
+    { key: "assets", label: "Total Assets", core: true, highlight: true },
     { key: "accountsPayable", label: "Accounts Payable" },
     { key: "stDebt", label: "Short-Term Debt" },
     { key: "currLtDebt", label: "Current Portion of LT Debt" },
-    { key: "currentLiabilities", label: "Total Current Liabilities" },
+    { key: "currentLiabilities", label: "Total Current Liabilities", highlight: true },
     { key: "ltDebt", label: "Long-Term Debt" },
     { key: "otherLiabilities", label: "Other Liabilities" },
-    { key: "liabilities", label: "Total Liabilities", core: true },
+    { key: "liabilities", label: "Total Liabilities", core: true, highlight: true },
     { key: "debt", label: "Total Debt", core: true },
     { key: "retainedEarnings", label: "Retained Earnings" },
-    { key: "equity", label: "Shareholders' Equity", core: true },
-    { key: "totalLiabilitiesAndEquity", label: "Total Liabilities & Equity" }
+    { key: "equity", label: "Shareholders' Equity", core: true, highlight: true },
+    { key: "totalLiabilitiesAndEquity", label: "Total Liabilities & Equity", highlight: true }
   ],
   cashflow: [
     { key: "netIncomeCf", label: "Net Income" },
     { key: "daCf", label: "Depreciation & Amortisation" },
     { key: "sbc", label: "Stock-Based Compensation" },
     { key: "workingCapital", label: "Changes in Working Capital" },
-    { key: "ocf", label: "Operating Cash Flow", core: true },
+    { key: "ocf", label: "Operating Cash Flow", core: true, highlight: true },
     { key: "capex", label: "Capital Expenditures", core: true },
     { key: "acquisitions", label: "Acquisitions" },
     { key: "investPurchasesSales", label: "Net Investment Purchases/Sales" },
-    { key: "icf", label: "Net Investing Cash Flow" },
+    { key: "icf", label: "Net Investing Cash Flow", highlight: true },
     { key: "debtIssued", label: "Debt Issued" },
     { key: "debtRepaid", label: "Debt Repaid" },
     { key: "buybacks", label: "Share Repurchases" },
     { key: "dividends", label: "Dividends Paid" },
-    { key: "financingCf", label: "Net Financing Cash Flow" },
-    { key: "netCashChange", label: "Net Change in Cash" },
-    { key: "fcf", label: "Free Cash Flow", core: true }
+    { key: "financingCf", label: "Net Financing Cash Flow", highlight: true },
+    { key: "netCashChange", label: "Net Change in Cash", highlight: true },
+    { key: "fcf", label: "Free Cash Flow", core: true, highlight: true }
   ]
 };
 
 const COMPANY_SECTIONS = [
   { id: "overview",   num: 1, icon: "🧭", title: "Overview", desc: "Price chart, key financial highlights & company profile" },
-  { id: "financials", num: 2, icon: "📊", title: "Financials", desc: "Complete SEC 10-K/10-Q statements, provenance & validation" },
+  { id: "financials", num: 2, icon: "📊", title: "Financials", desc: "Complete SEC 10-K/10-Q statements, YoY growth % & validation" },
   { id: "ratios",     num: 3, icon: "📐", title: "Financial Ratios", desc: "Valuation, profitability, liquidity, solvency & efficiency" },
   { id: "quality",    num: 4, icon: "🏰", title: "Business Quality & Moat", desc: "Earnings consistency, margin quality & moat evaluation" },
   { id: "management", num: 5, icon: "👔", title: "Management & Leadership", desc: "Capital allocation track record, proxy links & notes" },
@@ -148,7 +149,7 @@ let marketFilter = "ALL";
 
 let activeStmt = "income";
 let finFreq = "annual";
-let expandStmtLines = false;
+let expandStmtLines = true;
 let selectedMetricKey = "revenue";
 let compareRevNet = false;
 let showYoYLine = true;
