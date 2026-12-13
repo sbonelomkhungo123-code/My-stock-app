@@ -52,31 +52,72 @@ const FALLBACK_US = [
 
 const STMT_METRICS = {
   income: [
-    { key: "revenue", label: "Revenue" },
-    { key: "grossProfit", label: "Gross Profit" },
-    { key: "opInc", label: "Operating Income" },
-    { key: "netInc", label: "Net Income" },
-    { key: "eps", label: "Diluted EPS", perShare: true }
+    { key: "revenue", label: "Revenue", core: true },
+    { key: "costOfRevenue", label: "Cost of Revenue" },
+    { key: "grossProfit", label: "Gross Profit", core: true },
+    { key: "rd", label: "Research & Development" },
+    { key: "sga", label: "Selling, General & Admin" },
+    { key: "da", label: "Depreciation & Amortisation" },
+    { key: "opEx", label: "Operating Expenses" },
+    { key: "opInc", label: "Operating Income", core: true },
+    { key: "interestIncome", label: "Interest Income" },
+    { key: "interestExpense", label: "Interest Expense" },
+    { key: "pretaxInc", label: "Income Before Taxes" },
+    { key: "taxExpense", label: "Income Tax Expense" },
+    { key: "netInc", label: "Net Income", core: true },
+    { key: "basicEps", label: "Basic EPS", perShare: true },
+    { key: "eps", label: "Diluted EPS", perShare: true, core: true },
+    { key: "basicShares", label: "Weighted Avg. Basic Shares", isShares: true },
+    { key: "dilutedShares", label: "Weighted Avg. Diluted Shares", isShares: true }
   ],
   balance: [
-    { key: "cash", label: "Cash & Cash Equivalents" },
-    { key: "stInvestments", label: "Short-Term Investments" },
-    { key: "cashAndStInv", label: "Cash + Short-Term Inv." },
-    { key: "assets", label: "Total Assets" },
-    { key: "liabilities", label: "Total Liabilities" },
-    { key: "equity", label: "Shareholders' Equity" },
-    { key: "debt", label: "Total Debt" }
+    { key: "cash", label: "Cash & Cash Equivalents", core: true },
+    { key: "stInvestments", label: "Short-Term Investments", core: true },
+    { key: "cashAndStInv", label: "Cash + Short-Term Inv.", core: true },
+    { key: "receivables", label: "Accounts Receivable" },
+    { key: "inventory", label: "Inventory" },
+    { key: "otherCurrentAssets", label: "Other Current Assets" },
+    { key: "currentAssets", label: "Total Current Assets" },
+    { key: "ppe", label: "Property, Plant & Equipment" },
+    { key: "goodwill", label: "Goodwill" },
+    { key: "intangibles", label: "Intangible Assets" },
+    { key: "otherAssets", label: "Other Assets" },
+    { key: "assets", label: "Total Assets", core: true },
+    { key: "accountsPayable", label: "Accounts Payable" },
+    { key: "stDebt", label: "Short-Term Debt" },
+    { key: "currLtDebt", label: "Current Portion of LT Debt" },
+    { key: "currentLiabilities", label: "Total Current Liabilities" },
+    { key: "ltDebt", label: "Long-Term Debt" },
+    { key: "otherLiabilities", label: "Other Liabilities" },
+    { key: "liabilities", label: "Total Liabilities", core: true },
+    { key: "debt", label: "Total Debt", core: true },
+    { key: "retainedEarnings", label: "Retained Earnings" },
+    { key: "equity", label: "Shareholders' Equity", core: true },
+    { key: "totalLiabilitiesAndEquity", label: "Total Liabilities & Equity" }
   ],
   cashflow: [
-    { key: "ocf", label: "Operating Cash Flow" },
-    { key: "capex", label: "CapEx" },
-    { key: "fcf", label: "Free Cash Flow" }
+    { key: "netIncomeCf", label: "Net Income" },
+    { key: "daCf", label: "Depreciation & Amortisation" },
+    { key: "sbc", label: "Stock-Based Compensation" },
+    { key: "workingCapital", label: "Changes in Working Capital" },
+    { key: "ocf", label: "Operating Cash Flow", core: true },
+    { key: "capex", label: "Capital Expenditures", core: true },
+    { key: "acquisitions", label: "Acquisitions" },
+    { key: "investPurchasesSales", label: "Net Investment Purchases/Sales" },
+    { key: "icf", label: "Net Investing Cash Flow" },
+    { key: "debtIssued", label: "Debt Issued" },
+    { key: "debtRepaid", label: "Debt Repaid" },
+    { key: "buybacks", label: "Share Repurchases" },
+    { key: "dividends", label: "Dividends Paid" },
+    { key: "financingCf", label: "Net Financing Cash Flow" },
+    { key: "netCashChange", label: "Net Change in Cash" },
+    { key: "fcf", label: "Free Cash Flow", core: true }
   ]
 };
 
 const COMPANY_SECTIONS = [
   { id: "overview",   num: 1, icon: "🧭", title: "Overview", desc: "Price chart, key financial highlights & company profile" },
-  { id: "financials", num: 2, icon: "📊", title: "Financials", desc: "Income statement, balance sheet & cash flows (Annual / Quarterly)" },
+  { id: "financials", num: 2, icon: "📊", title: "Financials", desc: "Complete SEC 10-K/10-Q statements, provenance & validation" },
   { id: "ratios",     num: 3, icon: "📐", title: "Financial Ratios", desc: "Valuation, profitability, liquidity, solvency & efficiency" },
   { id: "quality",    num: 4, icon: "🏰", title: "Business Quality & Moat", desc: "Earnings consistency, margin quality & moat evaluation" },
   { id: "management", num: 5, icon: "👔", title: "Management & Leadership", desc: "Capital allocation track record, proxy links & notes" },
@@ -107,6 +148,7 @@ let marketFilter = "ALL";
 
 let activeStmt = "income";
 let finFreq = "annual";
+let expandStmtLines = false;
 let selectedMetricKey = "revenue";
 let compareRevNet = false;
 let showYoYLine = true;
@@ -155,13 +197,34 @@ function formatMoney(val, currency = "USD", perShare = false) {
   return `${sign}${sym}${abs.toFixed(0)}`;
 }
 
+function formatShares(val) {
+  if (val == null || isNaN(val)) return "—";
+  const abs = Math.abs(val);
+  if (abs >= 1e9) return `${(abs / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `${(abs / 1e6).toFixed(1)}M`;
+  if (abs >= 1e3) return `${(abs / 1e3).toFixed(0)}K`;
+  return Math.round(abs).toLocaleString("en-US");
+}
+
+function formatMetricVal(val, currency, def) {
+  if (val == null || isNaN(val)) return "Unavailable";
+  if (def && def.isShares) return formatShares(val);
+  return formatMoney(val, currency, !!(def && def.perShare));
+}
+
 function formatExact(val, currency = "USD", perShare = false) {
-  if (val == null || isNaN(val)) return "Not reported";
+  if (val == null || isNaN(val)) return "Unavailable";
   const sym = CURRENCY_SYMBOL[currency] || "";
   const numStr = perShare
     ? Number(val).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })
     : Math.round(Number(val)).toLocaleString("en-US");
   return `${sym}${numStr} ${currency}`;
+}
+
+function formatExactMetric(val, currency, def) {
+  if (val == null || isNaN(val)) return "Unavailable";
+  if (def && def.isShares) return `${Math.round(Number(val)).toLocaleString("en-US")} shares`;
+  return formatExact(val, currency, !!(def && def.perShare));
 }
 
 function calcCagr(series, years, span) {
@@ -669,7 +732,7 @@ function renderCompanyProfileSlot(stock, data) {
 
   if (prof && (prof.marketCap || prof.sector || prof.industry || prof.description)) {
     delete slot.dataset.tvMounted;
-    const mcap = prof.marketCap ? formatMoney(prof.marketCap, data.currency || "USD") : "See quote above";
+    const mcap = prof.marketCap ? formatMoney(prof.marketCap, data.currency || "USD") : "See live quote above";
     const sector = prof.sector || "Not cached";
     const industry = prof.industry || "Not cached";
     const desc = prof.description || "";
