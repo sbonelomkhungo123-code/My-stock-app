@@ -1,21 +1,21 @@
 import csv
 import io
 import json
-import math
 import os
-import time
 from datetime import datetime, timezone
 import requests
 import yfinance as yf
 
+from sec_edgar import (
+    get_sec_headers,
+    clean_num,
+    apply_derived_lines,
+    validate_statements,
+    fetch_us_sec_complete,
+)
+
 OUT_DIR = "data"
 os.makedirs(OUT_DIR, exist_ok=True)
-
-SEC_HEADERS = {
-    "User-Agent": "FinLens Research researcher@example.com",
-    "Accept-Encoding": "gzip, deflate",
-    "Accept": "application/json",
-}
 
 EXTRA_US_TICKERS = [
     "PLTR", "NFLX", "AMD", "AVGO", "ADBE", "CRM", "INTC", "QCOM", "MU", "ARM",
@@ -64,119 +64,75 @@ JSE_STOCKS = [
     ("JSE:PPE", "PPE.JO", "Purple Group"),
 ]
 
-SEC_TAGS = {
-    "income": {
-        "revenue": ("duration", "USD", False, [
-            "RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues",
-            "SalesRevenueNet", "RevenueFromContractWithCustomerIncludingAssessedTax",
-            "SalesRevenueGoodsNet", "SalesRevenueServicesNet",
-            "InterestAndDividendIncomeOperating", "RevenuesNetOfInterestExpense"
-        ]),
-        "grossProfit": ("duration", "USD", False, ["GrossProfit"]),
-        "opInc": ("duration", "USD", False, ["OperatingIncomeLoss"]),
-        "netInc": ("duration", "USD", False, ["NetIncomeLoss", "ProfitLoss"]),
-        "eps": ("duration", "USD/shares", False, ["EarningsPerShareDiluted", "EarningsPerShareBasic"]),
-    },
-    "balance": {
-        "cash": ("instant", "USD", False, [
-            "CashAndCashEquivalentsAtCarryingValue",
-            "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash"
-        ]),
-        "stInvestments": ("instant", "USD", False, [
-            "ShortTermInvestments", "MarketableSecuritiesCurrent",
-            "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
-            "AvailableForSaleSecuritiesCurrent", "HeldToMaturitySecuritiesCurrent",
-            "OtherShortTermInvestments"
-        ]),
-        "cashAndStInvCombined": ("instant", "USD", False, ["CashCashEquivalentsAndShortTermInvestments"]),
-        "assets": ("instant", "USD", False, ["Assets"]),
-        "liabilities": ("instant", "USD", False, ["Liabilities"]),
-        "equity": ("instant", "USD", False, [
-            "StockholdersEquity",
-            "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
-        ]),
-        "ltDebt": ("instant", "USD", False, [
-            "LongTermDebtNoncurrent", "LongTermDebt", "LongTermDebtAndCapitalLeaseObligations"
-        ]),
-        "stDebt": ("instant", "USD", False, [
-            "ShortTermBorrowings", "DebtCurrent", "LongTermDebtCurrent", "CommercialPaper"
-        ]),
-        "totalDebtAlt": ("instant", "USD", False, ["DebtAndCapitalLeaseObligations"]),
-    },
-    "cashflow": {
-        "ocf": ("duration", "USD", False, [
-            "NetCashProvidedByUsedInOperatingActivities",
-            "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"
-        ]),
-        "capex": ("duration", "USD", True, [
-            "PaymentsToAcquirePropertyPlantAndEquipment",
-            "PaymentsToAcquireProductiveAssets"
-        ]),
-    },
-}
+YF_INCOME_MAP = [
+    ("revenue", ["Total Revenue", "Operating Revenue"], False),
+    ("costOfRevenue", ["Cost Of Revenue", "Reconciled Cost Of Revenue"], False),
+    ("grossProfit", ["Gross Profit"], False),
+    ("rd", ["Research And Development"], False),
+    ("sga", ["Selling General And Administration"], False),
+    ("da", ["Reconciled Depreciation", "Depreciation And Amortization In Income Statement"], False),
+    ("opEx", ["Operating Expense"], False),
+    ("opInc", ["Operating Income", "EBIT"], False),
+    ("interestIncome", ["Interest Income", "Interest Income Non Operating"], False),
+    ("interestExpense", ["Interest Expense", "Interest Expense Non Operating"], False),
+    ("pretaxInc", ["Pretax Income"], False),
+    ("taxExpense", ["Tax Provision"], False),
+    ("netInc", ["Net Income", "Net Income Common Stockholders"], False),
+    ("basicEps", ["Basic EPS"], False),
+    ("eps", ["Diluted EPS", "Basic EPS"], False),
+    ("basicShares", ["Basic Average Shares"], False),
+    ("dilutedShares", ["Diluted Average Shares"], False),
+]
 
+YF_BALANCE_MAP = [
+    ("cash", ["Cash And Cash Equivalents"], False),
+    ("stInvestments", ["Other Short Term Investments"], False),
+    ("cashAndStInv", ["Cash Cash Equivalents And Short Term Investments"], False),
+    ("receivables", ["Accounts Receivable", "Receivables"], False),
+    ("inventory", ["Inventory"], False),
+    ("otherCurrentAssets", ["Other Current Assets"], False),
+    ("currentAssets", ["Current Assets"], False),
+    ("ppe", ["Net PPE"], False),
+    ("goodwill", ["Goodwill"], False),
+    ("intangibles", ["Other Intangible Assets", "Goodwill And Other Intangible Assets"], False),
+    ("otherAssets", ["Other Non Current Assets"], False),
+    ("assets", ["Total Assets"], False),
+    ("accountsPayable", ["Accounts Payable", "Payables"], False),
+    ("stDebt", ["Current Debt", "Current Debt And Capital Lease Obligation"], False),
+    ("currentLiabilities", ["Current Liabilities"], False),
+    ("ltDebt", ["Long Term Debt", "Long Term Debt And Capital Lease Obligation"], False),
+    ("otherLiabilities", ["Other Non Current Liabilities"], False),
+    ("liabilities", ["Total Liabilities Net Minority Interest", "Total Liabilities"], False),
+    ("retainedEarnings", ["Retained Earnings"], False),
+    ("equity", ["Stockholders Equity", "Common Stock Equity", "Total Equity Gross Minority Interest"], False),
+    ("debt", ["Total Debt"], False),
+]
 
-def clean_num(v):
-    if v is None:
-        return None
-    try:
-        f = float(v)
-        if math.isnan(f) or math.isinf(f):
-            return None
-        return f
-    except Exception:
-        return None
-
-
-def adj_fiscal_year(date_str):
-    dt = datetime.strptime(date_str[:10], "%Y-%m-%d").replace(tzinfo=timezone.utc)
-    return str(datetime.fromtimestamp(dt.timestamp() - 10 * 86400, tz=timezone.utc).year)
-
-
-def extract_sec_series(facts, ns_prefix, kind, unit, use_abs, tag_list):
-    by_yr = {}
-    for p, tag in enumerate(tag_list):
-        node = facts.get(tag)
-        if not node:
-            continue
-        units = node.get("units", {})
-        items = units.get(unit) or (units.get("USD / shares") if unit == "USD/shares" else None)
-        if not items:
-            continue
-        for item in items:
-            val = clean_num(item.get("val"))
-            end = item.get("end")
-            form = str(item.get("form", "")).upper()
-            if val is None or not end or form not in ("10-K", "10-K/A", "20-F", "20-F/A", "40-F"):
-                continue
-            if kind == "duration":
-                start = item.get("start")
-                if not start:
-                    continue
-                d0 = datetime.strptime(start[:10], "%Y-%m-%d")
-                d1 = datetime.strptime(end[:10], "%Y-%m-%d")
-                days = (d1 - d0).days
-                if days < 300 or days > 400:
-                    continue
-            else:
-                fp = item.get("fp")
-                if fp and fp != "FY":
-                    continue
-            yr = adj_fiscal_year(end)
-            filed = item.get("filed", "")
-            prev = by_yr.get(yr)
-            if not prev or p < prev[1] or (p == prev[1] and filed > prev[2]):
-                by_yr[yr] = (abs(val) if use_abs else val, p, filed, end[:10], f"{ns_prefix}:{tag}")
-    series = {yr: d[0] for yr, d in by_yr.items()}
-    ends = {yr: d[3] for yr, d in by_yr.items()}
-    tags_used = {yr: d[4] for yr, d in by_yr.items()}
-    return series, ends, tags_used
+YF_CASHFLOW_MAP = [
+    ("netIncomeCf", ["Net Income From Continuing Operations"], False),
+    ("daCf", ["Depreciation And Amortization", "Depreciation Amortization Depletion"], False),
+    ("sbc", ["Stock Based Compensation"], False),
+    ("workingCapital", ["Change In Working Capital"], False),
+    ("ocf", ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"], False),
+    ("capex", ["Capital Expenditure"], True),
+    ("acquisitions", ["Net Business Purchase And Sale", "Purchase Of Business"], True),
+    ("investPurchasesSales", ["Net Investment Purchase And Sale"], False),
+    ("icf", ["Investing Cash Flow", "Cash Flow From Continuing Investing Activities"], False),
+    ("debtIssued", ["Issuance Of Debt", "Long Term Debt Issuance"], False),
+    ("debtRepaid", ["Repayment Of Debt", "Long Term Debt Payments"], True),
+    ("buybacks", ["Repurchase Of Capital Stock", "Common Stock Payments"], True),
+    ("dividends", ["Cash Dividends Paid", "Common Stock Dividend Paid"], True),
+    ("financingCf", ["Financing Cash Flow", "Cash Flow From Continuing Financing Activities"], False),
+    ("netCashChange", ["Changes In Cash"], False),
+    ("fcf", ["Free Cash Flow"], False),
+]
 
 
 def fetch_sec_directory():
+    headers = get_sec_headers()
     directory = {}
     try:
-        r = requests.get("https://www.sec.gov/files/company_tickers_exchange.json", headers=SEC_HEADERS, timeout=25)
+        r = requests.get("https://www.sec.gov/files/company_tickers_exchange.json", headers=headers, timeout=25)
         if r.status_code == 200:
             raw = r.json()
             fields = raw.get("fields", [])
@@ -202,7 +158,7 @@ def fetch_sec_directory():
         print("company_tickers_exchange err:", e)
 
     try:
-        r2 = requests.get("https://www.sec.gov/files/company_tickers.json", headers=SEC_HEADERS, timeout=25)
+        r2 = requests.get("https://www.sec.gov/files/company_tickers.json", headers=headers, timeout=25)
         if r2.status_code == 200:
             for item in r2.json().values():
                 tick = str(item.get("ticker") or "").strip().upper()
@@ -241,160 +197,90 @@ def fetch_sp500_tickers():
         return []
 
 
-def fetch_us_sec(tick, name, cik):
-    time.sleep(0.14)
-    url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
-    r = requests.get(url, headers=SEC_HEADERS, timeout=35)
-    if r.status_code != 200:
-        return None, r.status_code
-    data = r.json()
-    all_facts = data.get("facts", {})
-    ns = "us-gaap" if all_facts.get("us-gaap") else ("ifrs-full" if all_facts.get("ifrs-full") else None)
-    if not ns:
-        return None, 200
-    facts = all_facts[ns]
-
-    out = {
-        "symbol": f"US:{tick}",
-        "ticker": tick,
-        "name": name,
-        "source": "SEC EDGAR (10-K XBRL)",
-        "cik": cik,
-        "currency": "USD",
-        "retrieved": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-        "periodEnds": {},
-        "tags": {},
-        "income": {},
-        "balance": {},
-        "cashflow": {},
-    }
-
-    years = set()
-    raw_bal = {}
-    for stmt, metrics in SEC_TAGS.items():
-        for mkey, (kind, unit, use_abs, tags) in metrics.items():
-            series, ends, tags_used = extract_sec_series(facts, ns, kind, unit, use_abs, tags)
-            for y, e in ends.items():
-                out["periodEnds"].setdefault(y, e)
-            if stmt == "balance":
-                raw_bal[mkey] = (series, tags_used)
-            else:
-                out[stmt][mkey] = series
-                if tags_used:
-                    out["tags"][mkey] = tags_used[max(tags_used.keys())]
-            years.update(series.keys())
-
-    for bkey in ("cash", "stInvestments", "assets", "liabilities", "equity"):
-        s, tu = raw_bal.get(bkey, ({}, {}))
-        out["balance"][bkey] = s
-        if tu:
-            out["tags"][bkey] = tu[max(tu.keys())]
-
-    cash_st = {}
-    comb_s, comb_tu = raw_bal.get("cashAndStInvCombined", ({}, {}))
-    for y in years:
-        c = out["balance"]["cash"].get(y)
-        sti = out["balance"]["stInvestments"].get(y)
-        if c is not None and sti is not None:
-            cash_st[y] = c + sti
-            out["tags"].setdefault("cashAndStInv", "Computed: Cash + Short-Term Investments")
-        elif comb_s.get(y) is not None:
-            cash_st[y] = comb_s[y]
-            out["tags"].setdefault("cashAndStInv", comb_tu.get(y, "us-gaap:CashCashEquivalentsAndShortTermInvestments"))
-        elif c is not None:
-            cash_st[y] = c
-            out["tags"].setdefault("cashAndStInv", out["tags"].get("cash", ""))
-    out["balance"]["cashAndStInv"] = cash_st
-
-    for y in years:
-        if out["balance"]["liabilities"].get(y) is None:
-            a = out["balance"]["assets"].get(y)
-            eq = out["balance"]["equity"].get(y)
-            if a is not None and eq is not None:
-                out["balance"]["liabilities"][y] = a - eq
-                out["tags"].setdefault("liabilities", "Computed: Total Assets - Stockholders Equity")
-
-    debt = {}
-    lt_s, lt_tu = raw_bal.get("ltDebt", ({}, {}))
-    st_s, st_tu = raw_bal.get("stDebt", ({}, {}))
-    alt_s, alt_tu = raw_bal.get("totalDebtAlt", ({}, {}))
-    for y in years:
-        if alt_s.get(y) is not None:
-            debt[y] = alt_s[y]
-            out["tags"].setdefault("debt", alt_tu.get(y, "Total Debt"))
-        elif lt_s.get(y) is not None or st_s.get(y) is not None:
-            debt[y] = (lt_s.get(y) or 0.0) + (st_s.get(y) or 0.0)
-            out["tags"].setdefault("debt", f"{lt_tu.get(y, 'LongTermDebt')} + {st_tu.get(y, 'ShortTermDebt')}")
-    out["balance"]["debt"] = debt
-
-    fcf = {}
-    for y in years:
-        ocf = out["cashflow"].get("ocf", {}).get(y)
-        capex = out["cashflow"].get("capex", {}).get(y)
-        if ocf is not None and capex is not None:
-            fcf[y] = ocf - capex
-    out["cashflow"]["fcf"] = fcf
-    out["tags"]["fcf"] = "Computed: Operating Cash Flow - CapEx"
-
-    out["years"] = sorted(years)[-20:]
-    return (out if out["years"] else None), 200
+def _col_to_period(col, is_quarterly):
+    dstr = str(col)[:10]
+    dt = datetime.strptime(dstr, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    adj = datetime.fromtimestamp(dt.timestamp() - 10 * 86400, tz=timezone.utc)
+    if not is_quarterly:
+        return str(adj.year), dstr
+    q = (adj.month - 1) // 3 + 1
+    return f"{adj.year}-Q{q}", dstr
 
 
-def extract_yf_row(df, candidates, use_abs=False):
-    out = {}
-    used_name = None
+def _extract_yf_block(inc, bal, cf, is_quarterly):
+    stmt_data = {"income": {}, "balance": {}, "cashflow": {}}
+    meta = {"income": {}, "balance": {}, "cashflow": {}}
     ends = {}
-    if df is None or df.empty:
-        return out, ends, used_name
-    for row_name in candidates:
-        if row_name in df.index:
-            row = df.loc[row_name]
-            for col, val in row.items():
-                v = clean_num(val)
-                if v is not None:
-                    dstr = str(col)[:10]
-                    yr = dstr[:4]
-                    out[yr] = abs(v) if use_abs else v
-                    ends[yr] = dstr
-            if out:
-                used_name = f"Yahoo Finance ({row_name})"
-                return out, ends, used_name
-    return out, ends, used_name
+    tags = {}
+    periods = set()
+
+    mapping = [
+        ("income", inc, YF_INCOME_MAP),
+        ("balance", bal, YF_BALANCE_MAP),
+        ("cashflow", cf, YF_CASHFLOW_MAP),
+    ]
+    for sname, df, items in mapping:
+        for mkey, cands, use_abs in items:
+            series = {}
+            if df is not None and not df.empty:
+                for row_name in cands:
+                    if row_name in df.index:
+                        for col, val in df.loc[row_name].items():
+                            v = clean_num(val)
+                            if v is not None:
+                                pk, dstr = _col_to_period(col, is_quarterly)
+                                series[pk] = abs(v) if use_abs else v
+                                ends.setdefault(pk, dstr)
+                                meta[sname].setdefault(mkey, {})[pk] = "R"
+                                periods.add(pk)
+                        if series:
+                            tags[mkey] = f"Yahoo Finance ({row_name})"
+                            break
+            stmt_data[sname][mkey] = series
+
+    return stmt_data, meta, ends, tags, sorted(periods)
 
 
 def fetch_yfinance(symbol, yf_ticker, name, default_currency="USD", source_label="Yahoo Finance"):
     t = yf.Ticker(yf_ticker)
     currency = default_currency
+    profile = {}
     try:
         info = t.info or {}
-        currency = info.get("financialCurrency") or info.get("currency") or default_currency
+        currency = info.get("financialCurrency") or default_currency
+        price_raw = clean_num(info.get("currentPrice") or info.get("regularMarketPrice"))
+        if price_raw is not None and info.get("currency") == "ZAc" and currency == "ZAR":
+            price_raw = price_raw / 100.0
+        sector = info.get("sector") or ""
+        industry = info.get("industry") or ""
+        profile = {
+            "price": price_raw,
+            "marketCap": clean_num(info.get("marketCap")),
+            "sector": sector,
+            "industry": industry,
+            "description": info.get("longBusinessSummary") or "",
+            "sharesOutstanding": clean_num(info.get("sharesOutstanding")),
+        }
     except Exception:
         pass
 
-    inc, bal, cf = t.income_stmt, t.balance_sheet, t.cashflow
-    period_ends = {}
-    tags = {}
+    sec_low = (profile.get("sector") or "").lower()
+    ind_low = (profile.get("industry") or "").lower()
+    template = "bank" if ("bank" in ind_low or "capital markets" in ind_low) else ("insurance" if "insurance" in ind_low else ("reit" if "reit" in ind_low or "real estate" in sec_low else "standard"))
 
-    def grab(df, key, cands, use_abs=False):
-        s, ends, uname = extract_yf_row(df, cands, use_abs)
-        for y, e in ends.items():
-            period_ends.setdefault(y, e)
-        if uname:
-            tags[key] = uname
-        return s
+    ann_data, ann_meta, ann_ends, ann_tags, ann_periods = _extract_yf_block(
+        t.income_stmt, t.balance_sheet, t.cashflow, False
+    )
+    if not ann_periods:
+        return None
 
-    cash = grab(bal, "cash", ["Cash And Cash Equivalents"])
-    st_inv = grab(bal, "stInvestments", ["Other Short Term Investments"])
-    comb_cash = grab(bal, "cashAndStInv", ["Cash Cash Equivalents And Short Term Investments"])
+    apply_derived_lines(ann_data["income"], ann_data["balance"], ann_data["cashflow"], ann_meta, ann_tags, ann_periods, template)
 
-    all_bal_yrs = set(cash.keys()) | set(comb_cash.keys()) | set(st_inv.keys())
-    for y in all_bal_yrs:
-        if st_inv.get(y) is None and comb_cash.get(y) is not None and cash.get(y) is not None:
-            st_inv[y] = max(0.0, comb_cash[y] - cash[y])
-            tags.setdefault("stInvestments", "Computed: Combined Cash & ST Inv - Cash")
-        if comb_cash.get(y) is None and cash.get(y) is not None:
-            comb_cash[y] = cash[y] + (st_inv.get(y) or 0.0)
-            tags.setdefault("cashAndStInv", "Computed: Cash + Short-Term Investments")
+    q_data, q_meta, q_ends, q_tags, q_periods = _extract_yf_block(
+        t.quarterly_income_stmt, t.quarterly_balance_sheet, t.quarterly_cashflow, True
+    )
+    if q_periods:
+        apply_derived_lines(q_data["income"], q_data["balance"], q_data["cashflow"], q_meta, q_tags, q_periods, template)
 
     out = {
         "symbol": symbol,
@@ -402,38 +288,28 @@ def fetch_yfinance(symbol, yf_ticker, name, default_currency="USD", source_label
         "name": name,
         "source": source_label,
         "currency": currency,
+        "unitsNote": f"Actual reported units ({currency})",
+        "industryTemplate": template,
+        "profile": profile,
         "retrieved": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-        "periodEnds": period_ends,
-        "tags": tags,
-        "income": {
-            "revenue": grab(inc, "revenue", ["Total Revenue", "Operating Revenue"]),
-            "grossProfit": grab(inc, "grossProfit", ["Gross Profit"]),
-            "opInc": grab(inc, "opInc", ["Operating Income", "EBIT"]),
-            "netInc": grab(inc, "netInc", ["Net Income", "Net Income Common Stockholders"]),
-            "eps": grab(inc, "eps", ["Diluted EPS", "Basic EPS"]),
-        },
-        "balance": {
-            "cash": cash,
-            "stInvestments": st_inv,
-            "cashAndStInv": comb_cash,
-            "assets": grab(bal, "assets", ["Total Assets"]),
-            "liabilities": grab(bal, "liabilities", ["Total Liabilities Net Minority Interest", "Total Liabilities"]),
-            "equity": grab(bal, "equity", ["Stockholders Equity", "Common Stock Equity", "Total Equity Gross Minority Interest"]),
-            "debt": grab(bal, "debt", ["Total Debt", "Long Term Debt"]),
-        },
-        "cashflow": {
-            "ocf": grab(cf, "ocf", ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"]),
-            "capex": grab(cf, "capex", ["Capital Expenditure"], use_abs=True),
-            "fcf": grab(cf, "fcf", ["Free Cash Flow"]),
+        "periodEnds": ann_ends,
+        "tags": ann_tags,
+        "meta": ann_meta,
+        "income": ann_data["income"],
+        "balance": ann_data["balance"],
+        "cashflow": ann_data["cashflow"],
+        "years": ann_periods,
+        "quarterly": {
+            "periods": q_periods[-12:],
+            "periodEnds": q_ends,
+            "meta": q_meta,
+            "income": q_data["income"],
+            "balance": q_data["balance"],
+            "cashflow": q_data["cashflow"],
         },
     }
-
-    years = set()
-    for stmt in ("income", "balance", "cashflow"):
-        for series in out[stmt].values():
-            years.update(series.keys())
-    out["years"] = sorted(years)
-    return out if out["years"] else None
+    out["validation"] = validate_statements(out)
+    return out
 
 
 def save_json(filename, payload):
@@ -458,15 +334,17 @@ def main():
             if tick not in directory:
                 directory[tick] = {"cik": "", "name": tick, "ticker": tick, "exchange": "NASDAQ"}
 
-    extra = os.environ.get("EXTRA_TICKER", "").strip().upper()
-    if extra:
-        if extra.endswith(".JO"):
-            base = extra[:-3]
-            JSE_STOCKS.append((f"JSE:{base}", extra, base))
-        else:
-            t_clean = extra.replace(".", "-")
-            info = directory.get(t_clean, {})
-            targets[t_clean] = (info.get("name", t_clean), info.get("cik"))
+    extra_raw = os.environ.get("EXTRA_TICKER", "").strip().upper()
+    if extra_raw:
+        for extra in [x.strip() for x in extra_raw.split(",") if x.strip()]:
+            if extra.endswith(".JO"):
+                base = extra[:-3]
+                if not any(s[0] == f"JSE:{base}" for s in JSE_STOCKS):
+                    JSE_STOCKS.append((f"JSE:{base}", extra, base))
+            else:
+                t_clean = extra.replace(".", "-")
+                info = directory.get(t_clean, {})
+                targets[t_clean] = (info.get("name", t_clean), info.get("cik"))
 
     preloaded_us = set()
     sec_403_streak = 0
@@ -478,9 +356,10 @@ def main():
             cik = sec_info.get("cik") or sp_cik
             data = None
             if sec_enabled and cik:
-                data, code = fetch_us_sec(tick, sec_info.get("name") or name, cik)
+                data, code = fetch_us_sec_complete(tick, sec_info.get("name") or name, cik)
                 if code == 403:
                     sec_403_streak += 1
+                    print(f"SEC 403 on {tick} ({sec_403_streak}/3)")
                     if sec_403_streak >= 3:
                         print("SEC returned 403 3x, switching remaining US tickers to yfinance fallback.")
                         sec_enabled = False
