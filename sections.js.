@@ -1,0 +1,818 @@
+/* ========================================================================
+   8. SECTION ROUTER
+   ======================================================================== */
+function renderActiveSection(data) {
+  const stage = document.getElementById("sectionStage");
+  Object.keys(activeCharts).forEach(destroyChart);
+
+  switch (activeSection) {
+    case "overview":   renderSectionOverview(stage, data); break;
+    case "financials": renderSectionFinancials(stage, data); break;
+    case "ratios":     renderSectionRatios(stage, data); break;
+    case "quality":    renderSectionQuality(stage, data); break;
+    case "management": renderSectionManagement(stage, data); break;
+    case "risks":      renderSectionRisks(stage, data); break;
+    case "valuation":  renderSectionValuation(stage, data); break;
+    case "comparison": renderSectionComparison(stage, data); break;
+    case "notes":      renderSectionNotes(stage); break;
+  }
+}
+
+/* ========================================================================
+   9. SECTION 1: OVERVIEW
+   ======================================================================== */
+function renderSectionOverview(stage, data) {
+  const tvSym = getTvSymbol(currentStock);
+  let snapHtml = "";
+  if (data && data.years && data.years.length) {
+    const yrs = data.years;
+    const latest = yrs[yrs.length - 1];
+    const rev = data.income?.revenue?.[latest];
+    const net = data.income?.netInc?.[latest];
+    const fcf = data.cashflow?.fcf?.[latest];
+    const cash = data.balance?.cashAndStInv?.[latest];
+    const debt = data.balance?.debt?.[latest];
+    const cRev5 = calcCagr(data.income?.revenue, yrs, 5);
+    snapHtml = `
+      <div class="card">
+        <div class="section-head"><h3 class="section-label">Key Financial Snapshot (FY ${esc(latest)})</h3><span class="badge">${esc(data.source)}</span></div>
+        <div class="stats-grid">
+          <div class="stat-box"><span>Revenue</span><strong class="num">${formatMoney(rev, data.currency)}</strong></div>
+          <div class="stat-box"><span>Net Income</span><strong class="num ${net < 0 ? "neg" : ""}">${formatMoney(net, data.currency)}</strong></div>
+          <div class="stat-box"><span>Free Cash Flow</span><strong class="num ${fcf < 0 ? "neg" : ""}">${formatMoney(fcf, data.currency)}</strong></div>
+          <div class="stat-box"><span>5Y Rev Growth</span><strong class="num ${cRev5 != null ? (cRev5 >= 0 ? "pos" : "neg") : ""}">${cRev5 != null ? `${cRev5 >= 0 ? "+" : ""}${cRev5.toFixed(1)}%/yr` : "—"}</strong></div>
+          <div class="stat-box"><span>Cash &amp; ST Inv.</span><strong class="num">${formatMoney(cash, data.currency)}</strong></div>
+          <div class="stat-box"><span>Total Debt</span><strong class="num">${formatMoney(debt, data.currency)}</strong></div>
+          <div class="stat-box"><span>Currency</span><strong>${esc(data.currency)}</strong></div>
+          <div class="stat-box"><span>History Depth</span><strong class="num">${yrs.length} Years</strong></div>
+        </div>
+      </div>
+    `;
+  }
+
+  stage.innerHTML = `
+    <div class="card">
+      <div class="section-head"><h3 class="section-label">Price Action &amp; Chart</h3></div>
+      <div class="widget-box" id="ovChartBox" style="margin-top:0;"></div>
+    </div>
+    ${snapHtml}
+    <div class="card">
+      <div class="section-head"><h3 class="section-label">Company Profile</h3></div>
+      <div class="widget-box" id="ovProfileBox" style="margin-top:0;"></div>
+    </div>
+  `;
+
+  mountTradingViewWidget(
+    document.getElementById("ovChartBox"),
+    "https://s3.tradingview.com/external-embedding/embed-widget-symbol-overview.js",
+    {
+      symbols: [[currentStock.name || currentStock.ticker, `${tvSym}|12M`]],
+      chartOnly: false, width: "100%", height: 410, locale: "en", colorTheme: "dark",
+      autosize: false, showVolume: true, scalePosition: "right", scaleMode: "Normal",
+      changeMode: "price-and-percent", chartType: "area", isTransparent: true
+    }
+  );
+  mountTradingViewWidget(
+    document.getElementById("ovProfileBox"),
+    "https://s3.tradingview.com/external-embedding/embed-widget-symbol-profile.js",
+    { width: "100%", height: 420, isTransparent: true, colorTheme: "dark", symbol: tvSym, locale: "en" }
+  );
+}
+
+/* ========================================================================
+   10. SECTION 2: FINANCIALS (Income / Balance / Cash Flow + Annual / Quarterly)
+   ======================================================================== */
+function renderSectionFinancials(stage, data) {
+  stage.innerHTML = `
+    <div class="card">
+      <div class="controls-row">
+        <div class="mini-pills">
+          <button class="mini-pill ${finFreq === "annual" ? "active" : ""}" id="freqAnnualBtn">Annual</button>
+          <button class="mini-pill ${finFreq === "quarterly" ? "active" : ""}" id="freqQuarterlyBtn">Quarterly</button>
+          <button class="mini-pill ${finFreq === "tv" ? "active" : ""}" id="freqTvBtn">TradingView 5Y</button>
+        </div>
+      </div>
+
+      <div id="finStatementSeg" class="seg-bar ${finFreq === "tv" ? "hidden" : ""}">
+        <button class="seg-btn ${activeStmt === "income" ? "active" : ""}" data-stmt="income">📄 Income Statement</button>
+        <button class="seg-btn ${activeStmt === "balance" ? "active" : ""}" data-stmt="balance">⚖️ Balance Sheet</button>
+        <button class="seg-btn ${activeStmt === "cashflow" ? "active" : ""}" data-stmt="cashflow">💵 Cash Flow</button>
+      </div>
+
+      <div id="finBody"></div>
+    </div>
+  `;
+
+  document.getElementById("freqAnnualBtn").onclick = () => { finFreq = "annual"; selectedCell = null; renderSectionFinancials(stage, data); };
+  document.getElementById("freqQuarterlyBtn").onclick = () => { finFreq = "quarterly"; selectedCell = null; renderSectionFinancials(stage, data); };
+  document.getElementById("freqTvBtn").onclick = () => { finFreq = "tv"; renderSectionFinancials(stage, data); };
+
+  stage.querySelectorAll("[data-stmt]").forEach(b => {
+    b.onclick = () => {
+      activeStmt = b.dataset.stmt;
+      selectedCell = null;
+      renderSectionFinancials(stage, data);
+    };
+  });
+
+  const body = document.getElementById("finBody");
+  if (finFreq === "tv") {
+    body.innerHTML = `<div class="widget-box" id="tvFinWidget" style="margin-top:0;"></div>`;
+    mountTradingViewWidget(
+      document.getElementById("tvFinWidget"),
+      "https://s3.tradingview.com/external-embedding/embed-widget-financials.js",
+      { isTransparent: true, displayMode: "regular", width: "100%", height: 740, colorTheme: "dark", symbol: getTvSymbol(currentStock), locale: "en" }
+    );
+    return;
+  }
+
+  if (finFreq === "quarterly") {
+    if (data && data.quarterly && data.quarterly.periods && data.quarterly.periods.length) {
+      const qDataset = {
+        ...data,
+        years: data.quarterly.periods,
+        income: data.quarterly.income || {},
+        balance: data.quarterly.balance || {},
+        cashflow: data.quarterly.cashflow || {},
+        periodEnds: data.quarterly.periodEnds || data.periodEnds || {}
+      };
+      renderStatementWorkspace(body, qDataset, true);
+    } else {
+      body.innerHTML = `
+        <div class="info-banner">
+          Cached quarterly filings aren't in <code>data/${esc(getFileSlug(currentStock))}.json</code> yet. Showing live TradingView Financials below (use its Quarterly / Annual toggle inside the widget).
+        </div>
+        <div class="widget-box" id="tvQuarterlyFallback" style="margin-top:0;"></div>
+      `;
+      mountTradingViewWidget(
+        document.getElementById("tvQuarterlyFallback"),
+        "https://s3.tradingview.com/external-embedding/embed-widget-financials.js",
+        { isTransparent: true, displayMode: "regular", width: "100%", height: 720, colorTheme: "dark", symbol: getTvSymbol(currentStock), locale: "en" }
+      );
+    }
+    return;
+  }
+
+  if (!data || !data.years || !data.years.length) {
+    body.innerHTML = `
+      <div class="loading-msg">
+        Statements for <strong>${esc(currentStock.ticker)}</strong> aren't pre-loaded in <code>data/</code> yet.<br><br>
+        • Tap <strong>TradingView 5Y</strong> above for live financial statements.<br>
+        • Or run GitHub <strong>Actions → Update Financial Statements</strong> with <code>${esc(currentStock.market === "JSE" ? currentStock.ticker + ".JO" : currentStock.ticker)}</code>.
+      </div>`;
+    return;
+  }
+
+  renderStatementWorkspace(body, data, false);
+}
+
+function renderStatementWorkspace(container, data, isQuarterly) {
+  const defs = STMT_METRICS[activeStmt];
+  const stmtData = data[activeStmt] || {};
+
+  if (!defs.some(d => d.key === selectedMetricKey)) selectedMetricKey = defs[0].key;
+  if (activeStmt !== "income") compareRevNet = false;
+
+  const stmtYears = (data.years || []).filter(y => defs.some(d => stmtData[d.key]?.[y] != null));
+  if (!stmtYears.length) {
+    container.innerHTML = `<div class="loading-msg">No ${activeStmt} data available for ${esc(data.ticker)}.</div>`;
+    return;
+  }
+
+  const displayYears = yearRange >= 90 ? stmtYears : stmtYears.slice(-yearRange);
+  const activeDef = defs.find(d => d.key === selectedMetricKey) || defs[0];
+  const series = stmtData[activeDef.key] || {};
+  const validYrs = stmtYears.filter(y => series[y] != null);
+  const latestYr = validYrs[validYrs.length - 1];
+  const latestVal = latestYr ? series[latestYr] : null;
+
+  if (!selectedCell || !defs.some(d => d.key === selectedCell.key) || !stmtYears.includes(selectedCell.yr)) {
+    selectedCell = { key: activeDef.key, yr: latestYr || displayYears[displayYears.length - 1] };
+  }
+
+  const c5 = isQuarterly ? null : calcCagr(series, stmtYears, 5);
+  const c10 = isQuarterly ? null : calcCagr(series, stmtYears, 10);
+  const cAll = isQuarterly ? null : calcCagr(series, stmtYears, 99);
+  const fmtC = v => v == null ? { t: "—", c: "" } : { t: `${v >= 0 ? "+" : ""}${v.toFixed(1)}%/yr`, c: v >= 0 ? "pos" : "neg" };
+  const f5 = fmtC(c5), f10 = fmtC(c10), fAll = fmtC(cAll);
+
+  const metricPills = defs.map(d =>
+    `<button class="mini-pill ${!compareRevNet && d.key === activeDef.key ? "active" : ""}" data-metric="${d.key}">${esc(d.label)}</button>`
+  ).join("") + (activeStmt === "income"
+    ? `<button class="mini-pill ${compareRevNet ? "active" : ""}" id="cmpRevNetBtn">Rev vs Net Inc</button>`
+    : "");
+
+  const rangeOptions = [
+    { n: 5, l: isQuarterly ? "5Q" : "5Y" },
+    { n: 10, l: isQuarterly ? "10Q" : "10Y" },
+    { n: 15, l: isQuarterly ? "15Q" : "15Y" },
+    { n: 99, l: `All (${stmtYears.length})` }
+  ].map(r => `<button class="mini-pill ${yearRange === r.n ? "active" : ""}" data-range="${r.n}">${r.l}</button>`).join("");
+
+  const tableYears = [...displayYears].reverse();
+  const selDef = defs.find(d => d.key === selectedCell.key) || activeDef;
+  const selVal = stmtData[selDef.key]?.[selectedCell.yr];
+  const periodEnd = data.periodEnds?.[selectedCell.yr] || `${isQuarterly ? "" : "FY "}${selectedCell.yr}`;
+  const tagUsed = data.tags?.[selDef.key] || data.source;
+
+  container.innerHTML = `
+    <div class="controls-row">
+      <div class="mini-pills">${metricPills}</div>
+    </div>
+    <div class="controls-row">
+      <div class="mini-pills">${rangeOptions}</div>
+      ${!compareRevNet ? `<button class="mini-pill ${showYoYLine ? "active" : ""}" id="yoyBtn">YoY Growth %</button>` : ""}
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-box"><span>Latest (${esc(latestYr || "—")})</span><strong class="num">${formatMoney(latestVal, data.currency, activeDef.perShare)}</strong></div>
+      <div class="stat-box"><span>5Y CAGR</span><strong class="num ${f5.c}">${f5.t}</strong></div>
+      <div class="stat-box"><span>10Y CAGR</span><strong class="num ${f10.c}">${f10.t}</strong></div>
+      <div class="stat-box"><span>Full (${stmtYears.length}${isQuarterly ? "Q" : "Y"})</span><strong class="num ${fAll.c}">${fAll.t}</strong></div>
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="stmtChartCanvas"></canvas>
+    </div>
+
+    <div class="section-label" style="margin-top:14px;">Statement Table • Tap any value to verify source</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Line Item</th>
+            ${tableYears.map(y => `<th>${isQuarterly ? esc(y) : `FY ${esc(y)}`}</th>`).join("")}
+          </tr>
+        </thead>
+        <tbody>
+          ${defs.map(d => `
+            <tr>
+              <td>${esc(d.label)}</td>
+              ${tableYears.map(y => {
+                const isSel = selectedCell.key === d.key && selectedCell.yr === y;
+                return `<td class="val-cell num ${isSel ? "selected" : ""}" data-cell-key="${d.key}" data-cell-yr="${esc(y)}">${formatMoney(stmtData[d.key]?.[y], data.currency, d.perShare)}</td>`;
+              }).join("")}
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="verify-card">
+      <div class="verify-title">🔍 Source Verification: ${esc(selDef.label)} (${isQuarterly ? esc(selectedCell.yr) : `FY ${esc(selectedCell.yr)}`})</div>
+      <div class="verify-grid">
+        <div class="verify-item"><span>Source</span><strong>${esc(data.source)}</strong></div>
+        <div class="verify-item"><span>Period End</span><strong>${esc(periodEnd)}</strong></div>
+        <div class="verify-item"><span>Reporting Currency</span><strong>${esc(data.currency)}</strong></div>
+        <div class="verify-item"><span>Date Retrieved</span><strong>${esc(data.retrieved || data.updated || "—")}</strong></div>
+        <div class="verify-item full"><span>Original Reported Figure</span><strong class="num">${formatExact(selVal, data.currency, selDef.perShare)}</strong></div>
+        <div class="verify-item full"><span>Reported Field / XBRL Tag</span><strong>${esc(tagUsed)}</strong></div>
+      </div>
+    </div>
+
+    <div class="source-bar">
+      <span>Verified against ${esc(data.source)}</span>
+      ${data.cik ? `<a href="https://www.sec.gov/edgar/browse/?CIK=${encodeURIComponent(data.cik)}" target="_blank" rel="noopener">Open SEC EDGAR Filings ↗</a>` : ""}
+    </div>
+  `;
+
+  container.querySelectorAll("[data-metric]").forEach(b => {
+    b.onclick = () => {
+      compareRevNet = false;
+      selectedMetricKey = b.dataset.metric;
+      selectedCell = { key: selectedMetricKey, yr: selectedCell.yr };
+      renderStatementWorkspace(container, data, isQuarterly);
+    };
+  });
+  const cmpBtn = document.getElementById("cmpRevNetBtn");
+  if (cmpBtn) cmpBtn.onclick = () => { compareRevNet = !compareRevNet; renderStatementWorkspace(container, data, isQuarterly); };
+  container.querySelectorAll("[data-range]").forEach(b => {
+    b.onclick = () => { yearRange = parseInt(b.dataset.range, 10); renderStatementWorkspace(container, data, isQuarterly); };
+  });
+  const yoyBtn = document.getElementById("yoyBtn");
+  if (yoyBtn) yoyBtn.onclick = () => { showYoYLine = !showYoYLine; renderStatementWorkspace(container, data, isQuarterly); };
+  container.querySelectorAll(".val-cell").forEach(td => {
+    td.onclick = () => {
+      selectedCell = { key: td.dataset.cellKey, yr: td.dataset.cellYr };
+      renderStatementWorkspace(container, data, isQuarterly);
+    };
+  });
+
+  drawStmtChart(displayYears, stmtData, activeDef, data.currency);
+}
+
+function drawStmtChart(years, stmtData, activeDef, currency) {
+  const canvas = document.getElementById("stmtChartCanvas");
+  if (!canvas) return;
+  destroyChart("stmt");
+  const ctx = canvas.getContext("2d");
+
+  if (compareRevNet) {
+    activeCharts.stmt = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: years,
+        datasets: [
+          { label: "Revenue", data: years.map(y => stmtData.revenue?.[y] ?? null), backgroundColor: "rgba(59, 130, 246, 0.82)", borderRadius: 4 },
+          { label: "Net Income", data: years.map(y => stmtData.netInc?.[y] ?? null), backgroundColor: "rgba(16, 185, 129, 0.85)", borderRadius: 4 }
+        ]
+      },
+      options: buildChartOpts(currency, false, false)
+    });
+    return;
+  }
+
+  const vals = years.map(y => stmtData[activeDef.key]?.[y] ?? null);
+  const yoy = years.map((y, i) => {
+    if (i === 0 || vals[i] == null || vals[i - 1] == null || vals[i - 1] <= 0) return null;
+    return ((vals[i] - vals[i - 1]) / vals[i - 1]) * 100;
+  });
+
+  const datasets = [{
+    type: "bar",
+    label: activeDef.label,
+    data: vals,
+    backgroundColor: vals.map(v => (v != null && v < 0) ? "rgba(239, 68, 68, 0.78)" : "rgba(16, 185, 129, 0.82)"),
+    borderRadius: 5,
+    yAxisID: "y",
+    order: 2
+  }];
+  if (showYoYLine) {
+    datasets.push({
+      type: "line",
+      label: "YoY Growth %",
+      data: yoy,
+      borderColor: "#f59e0b",
+      backgroundColor: "#f59e0b",
+      borderWidth: 2,
+      pointRadius: 2.5,
+      tension: 0.25,
+      yAxisID: "y1",
+      order: 1
+    });
+  }
+
+  activeCharts.stmt = new Chart(ctx, {
+    data: { labels: years, datasets },
+    options: buildChartOpts(currency, activeDef.perShare, showYoYLine)
+  });
+}
+
+function buildChartOpts(currency, perShare, hasRightAxis, isPercent = false) {
+  const scales = {
+    x: { ticks: { color: "#94a3b8", font: { size: 10 }, maxRotation: 45 }, grid: { display: false } },
+    y: {
+      position: "left",
+      ticks: {
+        color: "#94a3b8",
+        font: { size: 10 },
+        callback: v => isPercent ? `${v.toFixed(1)}%` : formatMoney(v, currency, perShare)
+      },
+      grid: { color: "rgba(38, 50, 74, 0.55)" }
+    }
+  };
+  if (hasRightAxis) {
+    scales.y1 = {
+      position: "right",
+      ticks: { color: "#f59e0b", font: { size: 10 }, callback: v => v.toFixed(0) + "%" },
+      grid: { drawOnChartArea: false }
+    };
+  }
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: "index", intersect: false },
+    plugins: {
+      legend: { labels: { color: "#f1f5f9", boxWidth: 11, font: { size: 11 } } },
+      tooltip: {
+        backgroundColor: "#111827",
+        borderColor: "#243047",
+        borderWidth: 1,
+        callbacks: {
+          label: c => {
+            if (c.raw == null) return "";
+            if (c.dataset.yAxisID === "y1" || isPercent) return `${c.dataset.label}: ${c.raw.toFixed(1)}%`;
+            return `${c.dataset.label}: ${formatMoney(c.raw, currency, perShare)}`;
+          }
+        }
+      }
+    },
+    scales
+  };
+}
+
+/* ========================================================================
+   11. SECTION 3: FINANCIAL RATIOS (5 Categories)
+   ======================================================================== */
+function computeRatiosForData(data, manualMcap = null) {
+  const yrs = data.years || [];
+  const inc = data.income || {};
+  const bal = data.balance || {};
+  const cf = data.cashflow || {};
+  const latestYr = yrs[yrs.length - 1];
+  const mcap = manualMcap || data.profile?.marketCap || null;
+
+  function seriesOf(fn) {
+    const out = {};
+    yrs.forEach(y => {
+      const v = fn(y);
+      if (v != null && isFinite(v)) out[y] = v;
+    });
+    return out;
+  }
+
+  const safeDiv = (a, b, mult = 1) => (a != null && b != null && b !== 0) ? (a / b) * mult : null;
+
+  return {
+    valuation: [
+      {
+        name: "Price / Earnings (P/E)", fmt: "x",
+        latest: mcap != null ? safeDiv(mcap, inc.netInc?.[latestYr]) : null,
+        history: {}, formula: "Market Capitalisation ÷ Net Income",
+        explain: "Measures how much investors pay per unit of annual net profit."
+      },
+      {
+        name: "Price / Sales (P/S)", fmt: "x",
+        latest: mcap != null ? safeDiv(mcap, inc.revenue?.[latestYr]) : null,
+        history: {}, formula: "Market Capitalisation ÷ Revenue",
+        explain: "Compares market value to total annual sales; useful for low-margin or cyclical businesses."
+      },
+      {
+        name: "Price / Book (P/B)", fmt: "x",
+        latest: mcap != null ? safeDiv(mcap, bal.equity?.[latestYr]) : null,
+        history: {}, formula: "Market Capitalisation ÷ Shareholders' Equity",
+        explain: "Compares market value to accounting net asset value."
+      },
+      {
+        name: "Price / Free Cash Flow (P/FCF)", fmt: "x",
+        latest: mcap != null ? safeDiv(mcap, cf.fcf?.[latestYr]) : null,
+        history: {}, formula: "Market Capitalisation ÷ Free Cash Flow",
+        explain: "Measures valuation against actual cash left over after capital expenditures."
+      },
+      {
+        name: "Free Cash Flow Yield", fmt: "%",
+        latest: mcap != null ? safeDiv(cf.fcf?.[latestYr], mcap, 100) : null,
+        history: {}, formula: "(Free Cash Flow ÷ Market Capitalisation) × 100",
+        explain: "Cash return generated relative to total equity value."
+      },
+      {
+        name: "EV / Operating Income", fmt: "x",
+        latest: (mcap != null && inc.opInc?.[latestYr] > 0)
+          ? safeDiv(mcap + (bal.debt?.[latestYr] || 0) - (bal.cashAndStInv?.[latestYr] || 0), inc.opInc?.[latestYr])
+          : null,
+        history: {}, formula: "(Market Cap + Total Debt − Cash & ST Inv.) ÷ Operating Income",
+        explain: "Capital-structure-neutral valuation multiple comparing enterprise value to core operating profit."
+      }
+    ],
+    profitability: [
+      {
+        name: "Gross Margin", fmt: "%",
+        history: seriesOf(y => safeDiv(inc.grossProfit?.[y], inc.revenue?.[y], 100)),
+        formula: "(Gross Profit ÷ Revenue) × 100",
+        explain: "Percentage of revenue retained after direct costs; reflects pricing power."
+      },
+      {
+        name: "Operating Margin", fmt: "%",
+        history: seriesOf(y => safeDiv(inc.opInc?.[y], inc.revenue?.[y], 100)),
+        formula: "(Operating Income ÷ Revenue) × 100",
+        explain: "Core operating profitability after operating expenses before interest and taxes."
+      },
+      {
+        name: "Net Profit Margin", fmt: "%",
+        history: seriesOf(y => safeDiv(inc.netInc?.[y], inc.revenue?.[y], 100)),
+        formula: "(Net Income ÷ Revenue) × 100",
+        explain: "Share of each revenue unit converted into bottom-line profit."
+      },
+      {
+        name: "Free Cash Flow Margin", fmt: "%",
+        history: seriesOf(y => safeDiv(cf.fcf?.[y], inc.revenue?.[y], 100)),
+        formula: "(Free Cash Flow ÷ Revenue) × 100",
+        explain: "Percentage of sales turning into distributable cash flow after sustaining CapEx."
+      },
+      {
+        name: "Return on Equity (ROE)", fmt: "%",
+        history: seriesOf(y => (bal.equity?.[y] > 0 ? safeDiv(inc.netInc?.[y], bal.equity?.[y], 100) : null)),
+        formula: "(Net Income ÷ Shareholders' Equity) × 100",
+        explain: "Profit generated per unit of shareholders' equity capital."
+      },
+      {
+        name: "Return on Assets (ROA)", fmt: "%",
+        history: seriesOf(y => safeDiv(inc.netInc?.[y], bal.assets?.[y], 100)),
+        formula: "(Net Income ÷ Total Assets) × 100",
+        explain: "How efficiently management uses total balance sheet assets to generate profit."
+      },
+      {
+        name: "Pre-Tax ROIC", fmt: "%",
+        history: seriesOf(y => {
+          const ic = (bal.debt?.[y] ?? 0) + (bal.equity?.[y] ?? 0) - (bal.cashAndStInv?.[y] ?? 0);
+          return ic > 0 ? safeDiv(inc.opInc?.[y], ic, 100) : null;
+        }),
+        formula: "Operating Income ÷ (Total Debt + Equity − Cash & ST Inv.)",
+        explain: "Pre-tax operating return earned on all net capital invested in the business."
+      }
+    ],
+    liquidity: [
+      {
+        name: "Cash & ST Inv. / Assets", fmt: "%",
+        history: seriesOf(y => safeDiv(bal.cashAndStInv?.[y], bal.assets?.[y], 100)),
+        formula: "(Cash + Short-Term Investments ÷ Total Assets) × 100",
+        explain: "Share of total assets held in liquid cash and marketable securities."
+      },
+      {
+        name: "Cash / Total Liabilities", fmt: "%",
+        history: seriesOf(y => safeDiv(bal.cashAndStInv?.[y], bal.liabilities?.[y], 100)),
+        formula: "(Cash + Short-Term Investments ÷ Total Liabilities) × 100",
+        explain: "Immediate cash buffer available against all balance sheet liabilities."
+      },
+      {
+        name: "Current Ratio", fmt: "x",
+        history: seriesOf(y => safeDiv(bal.currentAssets?.[y], bal.currentLiabilities?.[y])),
+        formula: "Current Assets ÷ Current Liabilities",
+        explain: "Short-term liquidity cushion measuring whether 12-month assets cover short-term obligations."
+      },
+      {
+        name: "Quick Ratio", fmt: "x",
+        history: seriesOf(y => {
+          const cl = bal.currentLiabilities?.[y];
+          if (!cl) return null;
+          if (bal.currentAssets?.[y] != null && bal.inventory?.[y] != null) return (bal.currentAssets[y] - bal.inventory[y]) / cl;
+          if (bal.cashAndStInv?.[y] != null && bal.receivables?.[y] != null) return (bal.cashAndStInv[y] + bal.receivables[y]) / cl;
+          return null;
+        }),
+        formula: "(Current Assets − Inventory) ÷ Current Liabilities",
+        explain: "Stricter liquidity test excluding inventory to gauge ability to meet immediate obligations."
+      }
+    ],
+    solvency: [
+      {
+        name: "Debt-to-Equity", fmt: "x",
+        history: seriesOf(y => (bal.equity?.[y] > 0 ? safeDiv(bal.debt?.[y], bal.equity?.[y]) : null)),
+        formula: "Total Debt ÷ Shareholders' Equity",
+        explain: "Financial leverage comparing borrowed debt capital against shareholders' equity."
+      },
+      {
+        name: "Debt-to-Assets", fmt: "%",
+        history: seriesOf(y => safeDiv(bal.debt?.[y], bal.assets?.[y], 100)),
+        formula: "(Total Debt ÷ Total Assets) × 100",
+        explain: "Percentage of total assets financed through debt."
+      },
+      {
+        name: "Liabilities-to-Assets", fmt: "%",
+        history: seriesOf(y => safeDiv(bal.liabilities?.[y], bal.assets?.[y], 100)),
+        formula: "(Total Liabilities ÷ Total Assets) × 100",
+        explain: "Broad solvency ratio showing total claims against total assets."
+      },
+      {
+        name: "Net Debt / Operating Income", fmt: "x",
+        history: seriesOf(y => (inc.opInc?.[y] > 0 && bal.debt?.[y] != null ? ((bal.debt[y] - (bal.cashAndStInv?.[y] || 0)) / inc.opInc[y]) : null)),
+        formula: "(Total Debt − Cash & ST Inv.) ÷ Operating Income",
+        explain: "Years of operating income needed to pay off net debt. Negative means net cash."
+      },
+      {
+        name: "Cash / Total Debt", fmt: "%",
+        history: seriesOf(y => (bal.debt?.[y] > 0 ? safeDiv(bal.cashAndStInv?.[y], bal.debt?.[y], 100) : null)),
+        formula: "(Cash + Short-Term Investments ÷ Total Debt) × 100",
+        explain: "Percentage of total debt covered directly by cash reserves."
+      },
+      {
+        name: "Interest Coverage", fmt: "x",
+        history: seriesOf(y => safeDiv(inc.opInc?.[y], inc.interestExpense?.[y])),
+        formula: "Operating Income ÷ Interest Expense",
+        explain: "How comfortably operating profits cover annual interest payments."
+      }
+    ],
+    efficiency: [
+      {
+        name: "Asset Turnover", fmt: "x",
+        history: seriesOf(y => safeDiv(inc.revenue?.[y], bal.assets?.[y])),
+        formula: "Revenue ÷ Total Assets",
+        explain: "Units of revenue generated per unit of total assets employed."
+      },
+      {
+        name: "CapEx Intensity (CapEx / Rev)", fmt: "%",
+        history: seriesOf(y => safeDiv(cf.capex?.[y], inc.revenue?.[y], 100)),
+        formula: "(Capital Expenditure ÷ Revenue) × 100",
+        explain: "Capital intensity of the business; lower values often mean asset-light economics."
+      },
+      {
+        name: "CapEx / Operating Cash Flow", fmt: "%",
+        history: seriesOf(y => (cf.ocf?.[y] > 0 ? safeDiv(cf.capex?.[y], cf.ocf?.[y], 100) : null)),
+        formula: "(Capital Expenditure ÷ Operating Cash Flow) × 100",
+        explain: "Share of operating cash consumed by capital expenditures rather than becoming free cash flow."
+      },
+      {
+        name: "FCF Conversion (FCF / Net Inc)", fmt: "%",
+        history: seriesOf(y => (inc.netInc?.[y] > 0 ? safeDiv(cf.fcf?.[y], inc.netInc?.[y], 100) : null)),
+        formula: "(Free Cash Flow ÷ Net Income) × 100",
+        explain: "Earnings quality—values near or above 100% indicate accounting profits convert cleanly into cash."
+      }
+    ]
+  };
+}
+
+function formatRatioVal(val, fmt) {
+  if (val == null || !isFinite(val)) return "—";
+  if (fmt === "%") return `${val.toFixed(1)}%`;
+  if (fmt === "x") return `${val.toFixed(2)}x`;
+  return val.toFixed(2);
+}
+
+function renderSectionRatios(stage, data) {
+  if (!data || !data.years || !data.years.length) {
+    stage.innerHTML = `<div class="card"><div class="loading-msg">Financial filings for <strong>${esc(currentStock.ticker)}</strong> aren't cached in <code>data/</code> yet, so ratios cannot be computed.</div></div>`;
+    return;
+  }
+
+  const key = stockStorageKey(currentStock);
+  const savedMcap = safeGet(`finlens_mcap_v1_${key}`, null);
+  const mcapInputVal = savedMcap || data.profile?.marketCap || "";
+
+  const cats = [
+    { id: "valuation", label: "Valuation" },
+    { id: "profitability", label: "Profitability" },
+    { id: "liquidity", label: "Liquidity" },
+    { id: "solvency", label: "Debt & Solvency" },
+    { id: "efficiency", label: "Efficiency" }
+  ];
+
+  const ratiosByCat = computeRatiosForData(data, savedMcap);
+  const items = ratiosByCat[activeRatioCat] || [];
+  const yrs = data.years;
+  const latestYr = yrs[yrs.length - 1];
+
+  stage.innerHTML = `
+    <div class="card">
+      <div class="controls-row">
+        <div class="mini-pills">
+          ${cats.map(c => `<button class="mini-pill ${activeRatioCat === c.id ? "active" : ""}" data-rcat="${c.id}">${c.label}</button>`).join("")}
+        </div>
+      </div>
+
+      ${activeRatioCat === "valuation" ? `
+        <div class="info-banner">
+          Valuation multiples require current Market Capitalisation (${esc(data.currency)}). ${data.profile?.marketCap ? "Loaded from cached profile." : "Enter current Market Cap below (check live quote on Dashboard) to calculate exact multiples."}
+        </div>
+        <div class="controls-row" style="margin-bottom:12px;">
+          <div class="field" style="flex:1;min-width:210px;">
+            <label>Market Cap in ${esc(data.currency)} (e.g. 3400000000000 for 3.4T)</label>
+            <input id="ratioMcapInput" type="number" step="any" placeholder="Enter Market Cap in ${esc(data.currency)}" value="${esc(mcapInputVal)}" />
+          </div>
+          <button class="primary-btn" id="applyRatioMcapBtn" style="margin-top:18px;">Apply</button>
+        </div>
+      ` : ""}
+
+      <div class="ratio-grid" id="ratioGridContainer"></div>
+
+      <div id="ratioChartWrap" class="hidden" style="margin-top:14px;">
+        <div class="section-head"><h3 class="section-label" id="ratioChartTitle">Historical Trend</h3></div>
+        <div class="chart-wrap"><canvas id="ratioChartCanvas"></canvas></div>
+      </div>
+    </div>
+  `;
+
+  stage.querySelectorAll("[data-rcat]").forEach(b => {
+    b.onclick = () => { activeRatioCat = b.dataset.rcat; renderSectionRatios(stage, data); };
+  });
+
+  const applyBtn = document.getElementById("applyRatioMcapBtn");
+  if (applyBtn) {
+    applyBtn.onclick = () => {
+      const v = parseFloat(document.getElementById("ratioMcapInput").value);
+      safeSet(`finlens_mcap_v1_${key}`, isFinite(v) && v > 0 ? v : null);
+      renderSectionRatios(stage, data);
+    };
+  }
+
+  const grid = document.getElementById("ratioGridContainer");
+  items.forEach((r, idx) => {
+    const histYrs = yrs.filter(y => r.history[y] != null);
+    const latestVal = r.latest !== undefined ? r.latest : (histYrs.length ? r.history[histYrs[histYrs.length - 1]] : null);
+    const hasHist = histYrs.length > 0;
+
+    const card = document.createElement("div");
+    card.className = "ratio-card";
+    card.innerHTML = `
+      <div class="ratio-top">
+        <span class="ratio-name">${esc(r.name)}</span>
+        <span class="ratio-val num">${formatRatioVal(latestVal, r.fmt)}</span>
+      </div>
+      <div class="ratio-explain">${esc(r.explain)}</div>
+      <div class="ratio-formula">Formula: ${esc(r.formula)}</div>
+      ${hasHist ? `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="ratio-history-toggle" data-hist="${idx}">History (${histYrs.length}Y)</button>
+          <button class="ratio-history-toggle" data-plot="${idx}">Plot Trend</button>
+        </div>
+        <div class="ratio-history-drawer" id="rhist-${idx}">
+          <div class="hist-pills">
+            ${[...histYrs].reverse().slice(0, 10).map(y => `<div class="hist-pill num"><span>${esc(y)}</span><strong>${formatRatioVal(r.history[y], r.fmt)}</strong></div>`).join("")}
+          </div>
+        </div>
+      ` : `<div class="ratio-formula">Historical series not available in current JSON (${esc(latestYr)}).</div>`}
+    `;
+    grid.appendChild(card);
+  });
+
+  grid.querySelectorAll("[data-hist]").forEach(btn => {
+    btn.onclick = () => document.getElementById(`rhist-${btn.dataset.hist}`).classList.toggle("open");
+  });
+
+  grid.querySelectorAll("[data-plot]").forEach(btn => {
+    btn.onclick = () => {
+      const item = items[parseInt(btn.dataset.plot, 10)];
+      const histYrs = yrs.filter(y => item.history[y] != null).slice(-15);
+      const wrap = document.getElementById("ratioChartWrap");
+      wrap.classList.remove("hidden");
+      document.getElementById("ratioChartTitle").textContent = `${item.name} (${histYrs[0]}–${histYrs[histYrs.length - 1]})`;
+      destroyChart("ratio");
+      activeCharts.ratio = new Chart(document.getElementById("ratioChartCanvas").getContext("2d"), {
+        type: "line",
+        data: {
+          labels: histYrs,
+          datasets: [{
+            label: item.name,
+            data: histYrs.map(y => item.history[y]),
+            borderColor: "#10b981",
+            backgroundColor: "rgba(16, 185, 129, 0.16)",
+            fill: true,
+            tension: 0.25,
+            pointRadius: 3
+          }]
+        },
+        options: buildChartOpts(data.currency, false, false, item.fmt === "%")
+      });
+      wrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+  });
+}
+
+/* ========================================================================
+   12. SECTION 4: BUSINESS QUALITY & COMPETITIVE ADVANTAGE
+   ======================================================================== */
+function renderSectionQuality(stage, data) {
+  const key = stockStorageKey(currentStock);
+  const saved = safeGet(`finlens_moat_v1_${key}`, {
+    pillars: { switching: "Unrated", network: "Unrated", cost: "Unrated", brand: "Unrated", scale: "Unrated" },
+    summary: ""
+  });
+
+  let quantHtml = `<div class="loading-msg" style="padding:12px;">Quantitative quality indicators appear here when historical filings are cached.</div>`;
+  if (data && data.years && data.years.length >= 2) {
+    const yrs = data.years;
+    const inc = data.income || {};
+    const cf = data.cashflow || {};
+    const bal = data.balance || {};
+
+    let revGrowthYrs = 0, revComparisons = 0;
+    for (let i = 1; i < yrs.length; i++) {
+      const p = inc.revenue?.[yrs[i - 1]], c = inc.revenue?.[yrs[i]];
+      if (p != null && c != null) { revComparisons++; if (c > p) revGrowthYrs++; }
+    }
+    const gmList = yrs.map(y => (inc.grossProfit?.[y] != null && inc.revenue?.[y] > 0) ? (inc.grossProfit[y] / inc.revenue[y]) * 100 : null).filter(v => v != null);
+    const omList = yrs.map(y => (inc.opInc?.[y] != null && inc.revenue?.[y] > 0) ? (inc.opInc[y] / inc.revenue[y]) * 100 : null).filter(v => v != null);
+    const latest = yrs[yrs.length - 1];
+    const netCash = (bal.cashAndStInv?.[latest] ?? 0) - (bal.debt?.[latest] ?? 0);
+    const fcfPosYrs = yrs.filter(y => (cf.fcf?.[y] ?? 0) > 0).length;
+
+    quantHtml = `
+      <div class="stats-grid">
+        <div class="stat-box"><span>Positive Rev Years</span><strong class="num">${revGrowthYrs}/${revComparisons}</strong></div>
+        <div class="stat-box"><span>Avg Gross Margin</span><strong class="num">${gmList.length ? (gmList.reduce((a, b) => a + b, 0) / gmList.length).toFixed(1) + "%" : "—"}</strong></div>
+        <div class="stat-box"><span>Avg Operating Margin</span><strong class="num">${omList.length ? (omList.reduce((a, b) => a + b, 0) / omList.length).toFixed(1) + "%" : "—"}</strong></div>
+        <div class="stat-box"><span>Positive FCF Years</span><strong class="num">${fcfPosYrs}/${yrs.length}</strong></div>
+      </div>
+      <div class="flag-item">
+        <span>Net Cash / (Net Debt) Position (FY ${esc(latest)})</span>
+        <span class="flag-badge ${netCash >= 0 ? "ok" : "warn"} num">${formatMoney(netCash, data.currency)}</span>
+      </div>
+    `;
+  }
+
+  const pillars = [
+    { k: "switching", label: "Switching Costs", hint: "Cost or friction for customers to leave" },
+    { k: "network", label: "Network Effects", hint: "Value increases as more users join" },
+    { k: "cost", label: "Cost Advantage", hint: "Structural lower cost vs competitors" },
+    { k: "brand", label: "Intangible Assets / Brand / IP", hint: "Patents, licenses, or pricing-power brand" },
+    { k: "scale", label: "Efficient Scale", hint: "Natural oligopoly or niche dominance" }
+  ];
+
+  stage.innerHTML = `
+    <div class="card">
+      <div class="section-head"><h3 class="section-label">Quantitative Quality Signals (From Filings)</h3></div>
+      ${quantHtml}
+    </div>
+    <div class="card">
+      <div class="section-head"><h3 class="section-label">Competitive Advantage (Moat) Scorecard</h3><span class="badge">Saved Locally</span></div>
+      <div class="form-grid">
+        ${pillars.map(p => `
+          <div class="field">
+            <label>${esc(p.label)} — <span style="font-weight:400;">${esc(p.hint)}</span></label>
+            <select data-pillar="${p.k}">
+              ${["Unrated", "None", "Narrow", "Wide"].map(opt => `<option value="${opt}" ${saved.pillars[p.k] === opt ? "selected" : ""}>${opt}</option>`).join("")}
+            </select>
+          </div>
+        `).join("")}
+      </div>
+      <div class="field" style="margin-top:10px;">
+        <label>Evidence &amp; Competitive Advantage Notes</label>
+        <textarea id="moatSummaryInput" rows="
