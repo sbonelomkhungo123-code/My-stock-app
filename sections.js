@@ -57,7 +57,6 @@ function renderSectionOverview(stage, data) {
 function renderSectionFinancials(stage, data) {
   const tmplNames = { bank: "Banking / Financial", insurance: "Insurance", reit: "REIT / Real Estate", standard: "Standard Corporate" };
   const tmplLabel = data?.industryTemplate ? (tmplNames[data.industryTemplate] || "Standard Corporate") : "";
-
   stage.innerHTML = `
     <div class="card">
       <div class="controls-row">
@@ -78,9 +77,7 @@ function renderSectionFinancials(stage, data) {
   document.getElementById("freqAnnualBtn").onclick = () => { finFreq = "annual"; selectedCell = null; renderSectionFinancials(stage, data); };
   document.getElementById("freqQuarterlyBtn").onclick = () => { finFreq = "quarterly"; selectedCell = null; renderSectionFinancials(stage, data); };
   document.getElementById("freqTvBtn").onclick = () => { finFreq = "tv"; renderSectionFinancials(stage, data); };
-  stage.querySelectorAll("[data-stmt]").forEach(b => {
-    b.onclick = () => { activeStmt = b.dataset.stmt; selectedCell = null; renderSectionFinancials(stage, data); };
-  });
+  stage.querySelectorAll("[data-stmt]").forEach(b => { b.onclick = () => { activeStmt = b.dataset.stmt; selectedCell = null; renderSectionFinancials(stage, data); }; });
 
   const body = document.getElementById("finBody");
   if (finFreq === "tv") {
@@ -95,8 +92,7 @@ function renderSectionFinancials(stage, data) {
       renderStatementWorkspace(body, {
         ...data, years: data.quarterly.periods,
         income: data.quarterly.income || {}, balance: data.quarterly.balance || {}, cashflow: data.quarterly.cashflow || {},
-        meta: data.quarterly.meta || {},
-        filings: data.quarterly.filings || {},
+        meta: data.quarterly.meta || {}, filings: data.quarterly.filings || {},
         periodEnds: data.quarterly.periodEnds || data.periodEnds || {}
       }, true);
     } else {
@@ -114,9 +110,48 @@ function renderSectionFinancials(stage, data) {
   renderStatementWorkspace(body, data, false);
 }
 
+function enrichEbitda(data) {
+  const inc = { ...(data.income || {}) }, meta = { ...(data.meta?.income || {}) }, cf = data.cashflow || {};
+  const ebitda = { ...(inc.ebitda || {}) }, ebMeta = { ...(meta.ebitda || {}) };
+  (data.years || []).forEach(y => {
+    if (ebitda[y] == null) {
+      const op = inc.opInc?.[y], da = inc.da?.[y] ?? cf.daCf?.[y];
+      if (op != null && da != null) { ebitda[y] = op + da; ebMeta[y] = "C"; }
+    }
+  });
+  inc.ebitda = ebitda; meta.ebitda = ebMeta;
+  return { inc, ebMeta };
+}
+
+function computeTtmValue(data, stmtName, def, qSlice) {
+  if (!qSlice || qSlice.length < 4) return null;
+  const qStmt = data.quarterly?.[stmtName] || {};
+  const getQVal = (k, qk) => {
+    if (k === "ebitda" && qStmt.ebitda?.[qk] == null) {
+      const op = data.quarterly?.income?.opInc?.[qk], da = data.quarterly?.income?.da?.[qk] ?? data.quarterly?.cashflow?.daCf?.[qk];
+      return (op != null && da != null) ? op + da : null;
+    }
+    return qStmt[k]?.[qk] ?? null;
+  };
+  const latestQ = qSlice[qSlice.length - 1];
+  if (stmtName === "balance" || def.isShares) return getQVal(def.key, latestQ);
+  if (def.perShare) {
+    const netSum = qSlice.reduce((a, qk) => { const v = getQVal("netInc", qk); return (a == null || v == null) ? null : a + v; }, 0);
+    const sh = data.quarterly?.income?.[def.key === "basicEps" ? "basicShares" : "dilutedShares"]?.[latestQ];
+    if (netSum != null && sh > 0) return netSum / sh;
+    return qSlice.reduce((a, qk) => { const v = getQVal(def.key, qk); return (a == null || v == null) ? null : a + v; }, 0);
+  }
+  return qSlice.reduce((a, qk) => { const v = getQVal(def.key, qk); return (a == null || v == null) ? null : a + v; }, 0);
+}
+
 function renderStatementWorkspace(container, data, isQuarterly) {
-  const allDefs = STMT_METRICS[activeStmt], stmtData = data[activeStmt] || {};
-  const stmtMeta = data.meta?.[activeStmt] || {};
+  const allDefs = STMT_METRICS[activeStmt];
+  let stmtData = data[activeStmt] || {}, stmtMeta = data.meta?.[activeStmt] || {};
+  if (activeStmt === "income") {
+    const enr = enrichEbitda(data);
+    stmtData = enr.inc;
+    stmtMeta = { ...stmtMeta, ebitda: enr.ebMeta };
+  }
   if (!allDefs.some(d => d.key === selectedMetricKey)) selectedMetricKey = allDefs[0].key;
   if (activeStmt !== "income") compareRevNet = false;
 
@@ -128,7 +163,7 @@ function renderStatementWorkspace(container, data, isQuarterly) {
   const series = stmtData[activeDef.key] || {};
   const validYrs = stmtYears.filter(y => series[y] != null);
   const latestYr = validYrs[validYrs.length - 1], latestVal = latestYr ? series[latestYr] : null;
-  if (!selectedCell || !allDefs.some(d => d.key === selectedCell.key) || !stmtYears.includes(selectedCell.yr)) {
+  if (!selectedCell || !allDefs.some(d => d.key === selectedCell.key) || (selectedCell.yr !== "TTM" && !stmtYears.includes(selectedCell.yr))) {
     selectedCell = { key: activeDef.key, yr: latestYr || displayYears[displayYears.length - 1] };
   }
 
@@ -145,14 +180,40 @@ function renderStatementWorkspace(container, data, isQuarterly) {
   const rangeOptions = [{ n: 5, l: isQuarterly ? "5Q" : "5Y" }, { n: 10, l: isQuarterly ? "10Q" : "10Y" }, { n: 15, l: isQuarterly ? "15Q" : "15Y" }, { n: 99, l: `All (${stmtYears.length})` }]
     .map(r => `<button class="mini-pill ${yearRange === r.n ? "active" : ""}" data-range="${r.n}">${r.l}</button>`).join("");
 
-  const tableYears = [...displayYears].reverse();
+  const qPeriods = data.quarterly?.periods || [];
+  const hasTtm = !isQuarterly && qPeriods.length >= 4;
+  const qLatest4 = hasTtm ? qPeriods.slice(-4) : null;
+  const qPrev4 = (!isQuarterly && qPeriods.length >= 8) ? qPeriods.slice(-8, -4) : null;
+  const tableCols = hasTtm ? ["TTM", ...[...displayYears].reverse()] : [...displayYears].reverse();
+
+  const getCell = (def, col) => {
+    if (col === "TTM") {
+      const val = computeTtmValue(data, activeStmt, def, qLatest4);
+      const prev = qPrev4 ? computeTtmValue(data, activeStmt, def, qPrev4) : null;
+      const yoy = (val != null && prev != null && Math.abs(prev) > 0) ? ((val - prev) / Math.abs(prev)) * 100 : null;
+      return { val, prov: val == null ? "U" : "C", yoy };
+    }
+    const val = stmtData[def.key]?.[col] ?? null;
+    const prov = val == null ? "U" : (stmtMeta[def.key]?.[col] || "R");
+    let prevCol = null;
+    if (isQuarterly) {
+      const m = col.match(/^(\d{4})-(Q\d)$/);
+      if (m) prevCol = `${Number(m[1]) - 1}-${m[2]}`;
+    } else {
+      const idx = stmtYears.indexOf(col);
+      if (idx > 0 && Number(col) - Number(stmtYears[idx - 1]) === 1) prevCol = stmtYears[idx - 1];
+    }
+    const prevVal = prevCol ? (stmtData[def.key]?.[prevCol] ?? null) : null;
+    const yoy = (val != null && prevVal != null && Math.abs(prevVal) > 0) ? ((val - prevVal) / Math.abs(prevVal)) * 100 : null;
+    return { val, prov, yoy };
+  };
+
   const selDef = allDefs.find(d => d.key === selectedCell.key) || activeDef;
-  const selVal = stmtData[selDef.key]?.[selectedCell.yr];
-  const selProvCode = selVal == null ? "U" : (stmtMeta[selDef.key]?.[selectedCell.yr] || "R");
-  const selProvWord = selProvCode === "R" ? "Reported" : (selProvCode === "C" ? "Calculated" : "Unavailable");
-  const periodEnd = data.periodEnds?.[selectedCell.yr] || `${isQuarterly ? "" : "FY "}${selectedCell.yr}`;
-  const filing = data.filings?.[selectedCell.yr] || null;
-  const tagUsed = data.tags?.[selDef.key] || data.source;
+  const selCellData = getCell(selDef, selectedCell.yr);
+  const selProvWord = selCellData.prov === "R" ? "Reported" : (selCellData.prov === "C" ? "Calculated" : "Unavailable");
+  const periodEnd = selectedCell.yr === "TTM" ? `Ending ${data.quarterly?.periodEnds?.[qLatest4[3]] || qLatest4[3]}` : (data.periodEnds?.[selectedCell.yr] || `${isQuarterly ? "" : "FY "}${selectedCell.yr}`);
+  const filing = selectedCell.yr === "TTM" ? null : (data.filings?.[selectedCell.yr] || null);
+  const tagUsed = selectedCell.yr === "TTM" ? `Calculated: Sum/Latest of ${qLatest4.join(", ")}` : (selDef.key === "ebitda" && !data.tags?.ebitda ? "Calculated: Operating Income + D&A" : (data.tags?.[selDef.key] || data.source));
   const valInfo = data.validation;
 
   container.innerHTML = `
@@ -161,7 +222,7 @@ function renderStatementWorkspace(container, data, isQuarterly) {
       <div class="mini-pills">${rangeOptions}</div>
       <div class="mini-pills">
         ${!compareRevNet ? `<button class="mini-pill ${showYoYLine ? "active" : ""}" id="yoyBtn">YoY Growth %</button>` : ""}
-        <button class="mini-pill ${expandStmtLines ? "active" : ""}" id="expandLinesBtn">${expandStmtLines ? `Core Lines` : `Expand All (${allDefs.length})`}</button>
+        <button class="mini-pill ${expandStmtLines ? "active" : ""}" id="expandLinesBtn">${expandStmtLines ? `Compact` : `Detailed (${allDefs.length})`}</button>
       </div>
     </div>
     <div class="stats-grid">
@@ -172,26 +233,29 @@ function renderStatementWorkspace(container, data, isQuarterly) {
     </div>
     <div class="chart-wrap"><canvas id="stmtChartCanvas"></canvas></div>
     <div class="section-head" style="margin-top:14px;">
-      <span class="section-label">Statement Table • Tap any cell to verify</span>
-      <span style="font-size:11px;color:var(--muted);"><span class="prov-tag prov-r">R</span> Reported · <span class="prov-tag prov-c">C</span> Calculated</span>
+      <span class="section-label">Statement Table • Values &amp; YoY %</span>
+      <span style="font-size:11px;color:var(--muted);"><span class="prov-tag prov-r">R</span> Reported · <span class="prov-tag prov-c">C</span> Calc</span>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Line Item</th>${tableYears.map(y => `<th>${isQuarterly ? esc(y) : `FY ${esc(y)}`}</th>`).join("")}</tr></thead>
-      <tbody>${tableDefs.map(d => `<tr><td>${esc(d.label)}</td>${tableYears.map(y => {
-        const val = stmtData[d.key]?.[y];
-        const pCode = val == null ? "U" : (stmtMeta[d.key]?.[y] || "R");
-        const isSel = selectedCell.key === d.key && selectedCell.yr === y;
-        const badge = val == null ? `<span class="prov-tag prov-u">Unavail</span>` : `<span class="prov-tag ${pCode === "C" ? "prov-c" : "prov-r"}">${pCode}</span>`;
-        return `<td class="val-cell num ${isSel ? "selected" : ""}" data-cell-key="${d.key}" data-cell-yr="${esc(y)}">${val == null ? "—" : formatMetricVal(val, data.currency, d)}${badge}</td>`;
+      <thead><tr><th>Line Item</th>${tableCols.map(c => {
+        const sub = c === "TTM" ? "Last 4Q" : (data.periodEnds?.[c] || "");
+        return `<th>${c === "TTM" ? "TTM" : (isQuarterly ? esc(c) : `FY ${esc(c)}`)}${sub ? `<span class="th-sub">${esc(sub)}</span>` : ""}</th>`;
+      }).join("")}</tr></thead>
+      <tbody>${tableDefs.map(d => `<tr class="${d.highlight ? "row-hi" : ""}"><td>${esc(d.label)}</td>${tableCols.map(c => {
+        const cell = getCell(d, c);
+        const isSel = selectedCell.key === d.key && selectedCell.yr === c;
+        const badge = cell.val == null ? `<span class="prov-tag prov-u">Unavail</span>` : `<span class="prov-tag ${cell.prov === "C" ? "prov-c" : "prov-r"}">${cell.prov}</span>`;
+        const yoyHtml = cell.yoy != null ? `<span class="cell-yoy ${cell.yoy >= 0 ? "pos" : "neg"}">${cell.yoy >= 0 ? "+" : ""}${cell.yoy.toFixed(2)}%</span>` : "";
+        return `<td class="val-cell num ${isSel ? "selected" : ""}" data-cell-key="${d.key}" data-cell-yr="${esc(c)}">${cell.val == null ? "—" : formatMetricVal(cell.val, data.currency, d)}${badge}${yoyHtml}</td>`;
       }).join("")}</tr>`).join("")}</tbody>
     </table></div>
     <div class="verify-card">
-      <div class="verify-title">🔍 Source Verification: ${esc(selDef.label)} (${isQuarterly ? esc(selectedCell.yr) : `FY ${esc(selectedCell.yr)}`})</div>
+      <div class="verify-title">🔍 Source Verification: ${esc(selDef.label)} (${selectedCell.yr === "TTM" ? "TTM" : (isQuarterly ? esc(selectedCell.yr) : `FY ${esc(selectedCell.yr)}`)})</div>
       <div class="verify-grid">
         <div class="verify-item"><span>Data Status</span><strong>${esc(selProvWord)}</strong></div>
         <div class="verify-item"><span>Period End &amp; Units</span><strong>${esc(periodEnd)} • ${esc(data.unitsNote || data.currency)}</strong></div>
         <div class="verify-item"><span>Filing Type &amp; Date</span><strong>${filing ? `${esc(filing.form)}${filing.isAmendment ? " (Amended)" : ""} • ${esc(filing.filingDate)}` : esc(data.source)}</strong></div>
-        <div class="verify-item"><span>Original Figure</span><strong class="num">${formatExactMetric(selVal, data.currency, selDef)}</strong></div>
+        <div class="verify-item"><span>Original Figure</span><strong class="num">${formatExactMetric(selCellData.val, data.currency, selDef)}</strong></div>
         <div class="verify-item full"><span>Reported Field / XBRL Tag / Formula</span><strong>${esc(tagUsed)}</strong></div>
       </div>
       <div class="source-bar" style="margin-top:10px;">
