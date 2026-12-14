@@ -28,7 +28,7 @@ function renderSectionOverview(stage, data) {
         <div class="section-head"><h3 class="section-label">Key Financial Snapshot (FY ${esc(latest)})</h3><span class="badge">${esc(data.source)}</span></div>
         <div class="stats-grid">
           <div class="stat-box"><span>Revenue</span><strong class="num">${formatMoney(rev, data.currency)}</strong></div>
-          <div class="stat-box"><span>Net Income</span><strong class="num ${net < 0 ? "neg" : ""}">${formatMoney(net, data.currency)}</strong></div>
+          <div class="stat-box"><span>Net Income (Parent)</span><strong class="num ${net < 0 ? "neg" : ""}">${formatMoney(net, data.currency)}</strong></div>
           <div class="stat-box"><span>Free Cash Flow</span><strong class="num ${fcf < 0 ? "neg" : ""}">${formatMoney(fcf, data.currency)}</strong></div>
           <div class="stat-box"><span>5Y Rev Growth</span><strong class="num ${cRev5 != null ? (cRev5 >= 0 ? "pos" : "neg") : ""}">${cRev5 != null ? `${cRev5 >= 0 ? "+" : ""}${cRev5.toFixed(1)}%/yr` : "—"}</strong></div>
           <div class="stat-box"><span>Cash &amp; ST Inv.</span><strong class="num">${formatMoney(cash, data.currency)}</strong></div>
@@ -92,7 +92,7 @@ function renderSectionFinancials(stage, data) {
       renderStatementWorkspace(body, {
         ...data, years: data.quarterly.periods,
         income: data.quarterly.income || {}, balance: data.quarterly.balance || {}, cashflow: data.quarterly.cashflow || {},
-        meta: data.quarterly.meta || {}, filings: data.quarterly.filings || {},
+        meta: data.quarterly.meta || {}, cellMeta: data.quarterly.cellMeta || {}, filings: data.quarterly.filings || {},
         periodEnds: data.quarterly.periodEnds || data.periodEnds || {}
       }, true);
     } else {
@@ -147,6 +147,7 @@ function computeTtmValue(data, stmtName, def, qSlice) {
 function renderStatementWorkspace(container, data, isQuarterly) {
   const allDefs = STMT_METRICS[activeStmt];
   let stmtData = data[activeStmt] || {}, stmtMeta = data.meta?.[activeStmt] || {};
+  const stmtCellMeta = data.cellMeta?.[activeStmt] || {};
   if (activeStmt === "income") {
     const enr = enrichEbitda(data);
     stmtData = enr.inc;
@@ -191,10 +192,11 @@ function renderStatementWorkspace(container, data, isQuarterly) {
       const val = computeTtmValue(data, activeStmt, def, qLatest4);
       const prev = qPrev4 ? computeTtmValue(data, activeStmt, def, qPrev4) : null;
       const yoy = (val != null && prev != null && Math.abs(prev) > 0) ? ((val - prev) / Math.abs(prev)) * 100 : null;
-      return { val, prov: val == null ? "U" : "C", yoy };
+      return { val, prov: val == null ? "U" : "C", yoy, cm: null };
     }
     const val = stmtData[def.key]?.[col] ?? null;
-    const prov = val == null ? "U" : (stmtMeta[def.key]?.[col] || "R");
+    const cm = stmtCellMeta[def.key]?.[col] || null;
+    const prov = val == null ? "U" : (cm?.s || stmtMeta[def.key]?.[col] || "R");
     let prevCol = null;
     if (isQuarterly) {
       const m = col.match(/^(\d{4})-(Q\d)$/);
@@ -205,16 +207,25 @@ function renderStatementWorkspace(container, data, isQuarterly) {
     }
     const prevVal = prevCol ? (stmtData[def.key]?.[prevCol] ?? null) : null;
     const yoy = (val != null && prevVal != null && Math.abs(prevVal) > 0) ? ((val - prevVal) / Math.abs(prevVal)) * 100 : null;
-    return { val, prov, yoy };
+    return { val, prov, yoy, cm };
   };
 
   const selDef = allDefs.find(d => d.key === selectedCell.key) || activeDef;
-  const selCellData = getCell(selDef, selectedCell.yr);
-  const selProvWord = selCellData.prov === "R" ? "Reported" : (selCellData.prov === "C" ? "Calculated" : "Unavailable");
+  const selCell = getCell(selDef, selectedCell.yr);
+  const cm = selCell.cm;
+  const selProvWord = selCell.prov === "R" ? "Reported" : (selCell.prov === "C" ? "Calculated" : "Unavailable");
+  const verStatus = selectedCell.yr === "TTM" ? "calculated" : (cm?.v || (selCell.prov === "C" ? "calculated" : "unverified"));
+  const verLabel = verStatus === "verified" ? "Verified ✓ (Matches SEC Filing)" : (verStatus === "calculated" ? "Calculated (Derived)" : "Unverified ⚠ (Not matched to R-file)");
+  const scopeMap = { parent: "Attributable to Parent Shareholders", consolidated: "Consolidated Total", nci: "Attributable to Noncontrolling Interests", standard: "Consolidated / Standard" };
+  const scopeText = scopeMap[cm?.scope] || "Standard";
+  const lineItemLabel = (cm?.l && cm.l !== selDef.key) ? cm.l : selDef.label;
   const periodEnd = selectedCell.yr === "TTM" ? `Ending ${data.quarterly?.periodEnds?.[qLatest4[3]] || qLatest4[3]}` : (data.periodEnds?.[selectedCell.yr] || `${isQuarterly ? "" : "FY "}${selectedCell.yr}`);
   const filing = selectedCell.yr === "TTM" ? null : (data.filings?.[selectedCell.yr] || null);
-  const tagUsed = selectedCell.yr === "TTM" ? `Calculated: Sum/Latest of ${qLatest4.join(", ")}` : (selDef.key === "ebitda" && !data.tags?.ebitda ? "Calculated: Operating Income + D&A" : (data.tags?.[selDef.key] || data.source));
+  const xbrlTag = selectedCell.yr === "TTM" ? `Calculated: Sum/Latest of ${qLatest4.join(", ")}` : (cm?.t || (selDef.key === "ebitda" && !data.tags?.ebitda ? "Calculated: Operating Income + D&A" : (data.tags?.[selDef.key] || data.source)));
+  const unitDisplay = cm?.u || data.unitsNote || data.currency;
   const valInfo = data.validation;
+  const valBadge = valInfo ? (valInfo.badgeLabel || (valInfo.status === "pass" ? "All Passed" : (valInfo.status === "unverified" ? "Unverified" : `${valInfo.warnings} Flagged`))) : "";
+  const valBadgeCls = valInfo ? (valInfo.status === "pass" ? "ok" : (valInfo.status === "unverified" ? "high" : "warn")) : "warn";
 
   container.innerHTML = `
     <div class="controls-row"><div class="mini-pills">${metricPills}</div></div>
@@ -252,16 +263,20 @@ function renderStatementWorkspace(container, data, isQuarterly) {
     <div class="verify-card">
       <div class="verify-title">🔍 Source Verification: ${esc(selDef.label)} (${selectedCell.yr === "TTM" ? "TTM" : (isQuarterly ? esc(selectedCell.yr) : `FY ${esc(selectedCell.yr)}`)})</div>
       <div class="verify-grid">
-        <div class="verify-item"><span>Data Status</span><strong>${esc(selProvWord)}</strong></div>
-        <div class="verify-item"><span>Period End &amp; Units</span><strong>${esc(periodEnd)} • ${esc(data.unitsNote || data.currency)}</strong></div>
+        <div class="verify-item"><span>Verification Status</span><strong class="${verStatus === "verified" ? "pos" : (verStatus === "unverified" ? "warn" : "")}">${esc(verLabel)}</strong></div>
+        <div class="verify-item"><span>Data Status &amp; Scope</span><strong>${esc(selProvWord)} • ${esc(scopeText)}</strong></div>
+        <div class="verify-item full"><span>Exact Financial Statement Line Item</span><strong>${esc(lineItemLabel)}</strong></div>
+        <div class="verify-item"><span>Original Reported Amount</span><strong class="num">${formatExactMetric(selCell.val, data.currency, selDef)}</strong></div>
+        <div class="verify-item"><span>Currency &amp; Units</span><strong>${esc(unitDisplay)}</strong></div>
+        <div class="verify-item"><span>Reporting Period</span><strong>${esc(selectedCell.yr === "TTM" ? "TTM" : (isQuarterly ? selectedCell.yr : `FY ${selectedCell.yr}`))} (${esc(periodEnd)})</strong></div>
         <div class="verify-item"><span>Filing Type &amp; Date</span><strong>${filing ? `${esc(filing.form)}${filing.isAmendment ? " (Amended)" : ""} • ${esc(filing.filingDate)}` : esc(data.source)}</strong></div>
-        <div class="verify-item"><span>Original Figure</span><strong class="num">${formatExactMetric(selCellData.val, data.currency, selDef)}</strong></div>
-        <div class="verify-item full"><span>Reported Field / XBRL Tag / Formula</span><strong>${esc(tagUsed)}</strong></div>
+        <div class="verify-item full"><span>XBRL Concept / Tag</span><strong>${esc(xbrlTag)}</strong></div>
       </div>
       <div class="source-bar" style="margin-top:10px;">
         <span>Retrieved: ${esc(data.retrieved || "—")}</span>
         <div style="display:flex;gap:12px;flex-wrap:wrap;">
-          ${filing && filing.url ? `<a href="${esc(filing.url)}" target="_blank" rel="noopener">Open Original ${esc(filing.form)} Filing ↗</a>` : ""}
+          ${cm && cm.rUrl ? `<a href="${esc(cm.rUrl)}" target="_blank" rel="noopener">Open Statement Sheet (${esc(cm.rFile || "R.htm")}) ↗</a>` : ""}
+          ${filing && filing.url ? `<a href="${esc(filing.url)}" target="_blank" rel="noopener">Open Original ${esc(filing.form)} ↗</a>` : ""}
           ${data.cik ? `<a href="https://www.sec.gov/edgar/browse/?CIK=${encodeURIComponent(data.cik)}" target="_blank" rel="noopener">All SEC Filings ↗</a>` : ""}
         </div>
       </div>
@@ -270,10 +285,14 @@ function renderStatementWorkspace(container, data, isQuarterly) {
       <div class="verify-card" style="border-color:var(--border);margin-top:10px;">
         <div class="val-box-header" id="toggleValChecks">
           <span style="font-size:12px;font-weight:700;">🛡️ Data Validation &amp; Reconciliation (${valInfo.totalChecks} checks)</span>
-          <span class="flag-badge ${valInfo.warnings === 0 ? "ok" : "warn"}">${valInfo.warnings === 0 ? "All Passed" : `${valInfo.warnings} Flagged`}</span>
+          <span class="flag-badge ${valBadgeCls}">${esc(valBadge)}</span>
         </div>
         <div id="valChecksDrawer" class="hidden" style="margin-top:8px;">
-          ${(valInfo.checks || []).map(ch => `<div class="flag-item"><div><strong>${esc(ch.period)} • ${esc(ch.rule)}</strong><div style="font-size:11.5px;color:var(--muted);">${esc(ch.detail)}</div></div><span class="flag-badge ${ch.status === "pass" ? "ok" : "warn"}">${ch.status === "pass" ? "Pass" : "Check"}</span></div>`).join("")}
+          ${(valInfo.checks || []).map(ch => {
+            const cCls = ch.status === "pass" ? "ok" : (ch.status === "unverified" ? "high" : "warn");
+            const cTxt = ch.status === "pass" ? "Pass" : (ch.status === "unverified" ? "Unverified" : "Check");
+            return `<div class="flag-item"><div><strong>${esc(ch.period)} • ${esc(ch.rule)}</strong><div style="font-size:11.5px;color:var(--muted);">${esc(ch.detail)}</div></div><span class="flag-badge ${cCls}">${cTxt}</span></div>`;
+          }).join("")}
         </div>
       </div>` : ""}`;
 
