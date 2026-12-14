@@ -285,3 +285,4 @@ User Question: ${question}`;
     searchSuggestionHtml: ai.searchSuggestionHtml,
   }, 200, cors);
 }
+
