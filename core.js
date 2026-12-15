@@ -124,12 +124,13 @@ const COMPANY_SECTIONS = [
   { id: "overview",   num: 1, icon: "🧭", title: "Overview", desc: "Price chart, key financial highlights & company profile" },
   { id: "financials", num: 2, icon: "📊", title: "Financials", desc: "Complete SEC 10-K/10-Q statements, YoY growth % & validation" },
   { id: "ratios",     num: 3, icon: "📐", title: "Financial Ratios", desc: "Valuation, profitability, liquidity, solvency & efficiency" },
-  { id: "quality",    num: 4, icon: "🏰", title: "Business Quality & Moat", desc: "Earnings consistency, margin quality & moat evaluation" },
-  { id: "management", num: 5, icon: "👔", title: "Management & Leadership", desc: "Capital allocation track record, proxy links & notes" },
-  { id: "risks",      num: 6, icon: "⚠️", title: "Risks", desc: "Automated balance sheet/margin flags & custom risk register" },
-  { id: "valuation",  num: 7, icon: "💎", title: "Valuation", desc: "Real fundamentals baseline & interactive DCF calculator" },
-  { id: "comparison", num: 8, icon: "⚖️", title: "Company Comparison", desc: "Side-by-side comparison with US or JSE peers" },
-  { id: "notes",      num: 9, icon: "📝", title: "Research Notes", desc: "Thesis, bull/bear case & dated research journal" }
+  { id: "ai",         num: 4, icon: "🤖", title: "AI Research Analyst", desc: "Gemini moat, management history, risks, citations & live chat" },
+  { id: "quality",    num: 5, icon: "🏰", title: "Business Quality & Moat", desc: "Earnings consistency, margin quality & moat evaluation" },
+  { id: "management", num: 6, icon: "👔", title: "Management & Leadership", desc: "Capital allocation track record, proxy links & notes" },
+  { id: "risks",      num: 7, icon: "⚠️", title: "Risks", desc: "Automated balance sheet/margin flags & custom risk register" },
+  { id: "valuation",  num: 8, icon: "💎", title: "Valuation", desc: "Real fundamentals baseline & interactive DCF calculator" },
+  { id: "comparison", num: 9, icon: "⚖️", title: "Company Comparison", desc: "Side-by-side comparison with US or JSE peers" },
+  { id: "notes",      num: 10, icon: "📝", title: "Research Notes", desc: "Thesis, bull/bear case & dated research journal" }
 ];
 
 const CURRENCY_SYMBOL = { USD: "$", ZAR: "R", EUR: "€", GBP: "£", ZAc: "R" };
@@ -797,6 +798,7 @@ function renderHubGrid(data) {
   const key = stockStorageKey(currentStock);
   const notes = safeGet(`finlens_notes_v1_${key}`, {});
   const hasNotes = !!(notes.thesis || (notes.entries || []).length);
+  const hasAiReport = !!safeGet(`finlens_ai_report_v1_${key}`, null);
 
   grid.innerHTML = "";
   COMPANY_SECTIONS.forEach(sec => {
@@ -809,6 +811,9 @@ function renderHubGrid(data) {
       } else {
         badgeText = sec.id === "financials" ? "TradingView Live" : "Needs Filings";
       }
+    } else if (sec.id === "ai") {
+      badgeText = hasAiReport ? "Report Saved" : "Gemini Ready";
+      ready = true;
     } else if (sec.id === "notes" && hasNotes) {
       badgeText = "Notes Saved";
       ready = true;
