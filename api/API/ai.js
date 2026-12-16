@@ -51,20 +51,14 @@ async function fetchSecFilingsContext(cik) {
   } catch { return []; }
 }
 
-async function fetchFilingExcerpt(url, keywords, maxChars = 2600) {
+async function fetchFilingExcerpt(url, keywords, maxChars = 3200) {
   if (!url || !url.includes("/Archives/")) return "";
   const ua = process.env.SEC_USER_AGENT || "FinLensResearch/1.0 (https://github.com/sbonelomkhungo123-code/My-stock-app)";
   try {
     const r = await fetch(url, { headers: { "User-Agent": ua }, signal: AbortSignal.timeout(4500) });
     if (!r.ok) return "";
     const raw = (await r.text()).slice(0, 450000);
-    const clean = raw
-      .replace(/<script[\s\S]*?<\/script>/gi, " ")
-      .replace(/<style[\s\S]*?<\/style>/gi, " ")
-      .replace(/<[^>]+>/g, " ")
-      .replace(/&nbsp;|&#160;/gi, " ")
-      .replace(/\s+/g, " ")
-      .trim();
+    const clean = raw.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/\s+/g, " ").trim();
     const low = clean.toLowerCase();
     for (const kw of keywords) {
       let idx = low.indexOf(kw.toLowerCase(), Math.min(3000, Math.floor(low.length * 0.05)));
@@ -79,9 +73,7 @@ async function fetchPublicWebContext(stock) {
   const sources = [], notes = [];
   const q = stock.market === "JSE" ? `${stock.ticker}.JO` : (stock.ticker || stock.name);
   try {
-    const r = await fetch(`https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&newsCount=6`, {
-      headers: { "User-Agent": "Mozilla/5.0" },
-    });
+    const r = await fetch(`https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&newsCount=6`, { headers: { "User-Agent": "Mozilla/5.0" } });
     if (r.ok) {
       const j = await r.json();
       for (const n of (j.news || []).slice(0, 6)) {
@@ -145,11 +137,22 @@ async function callGemini(prompt, systemInstruction, history) {
   const webSources = (gm.groundingChunks || []).filter(c => c?.web?.uri).map(c => ({
     source: safeHost(c.web.uri), title: c.web.title || safeHost(c.web.uri), date: "", url: c.web.uri,
   }));
-  return {
-    text, model: searchUsed ? usedModel : `${usedModel} (Free Tier)`,
-    webSources, searchQueries: gm.webSearchQueries || [],
-    searchSuggestionHtml: gm.searchEntryPoint?.renderedContent || "",
-  };
+  return { text, model: searchUsed ? usedModel : `${usedModel} (Free Tier)`, webSources, searchQueries: gm.webSearchQueries || [], searchSuggestionHtml: gm.searchEntryPoint?.renderedContent || "" };
+}
+
+function buildFocusedPrompt(focus, stock, finSummary, secFilings, excerpts, pubNotes) {
+  const header = `Company: ${stock.name || stock.ticker} (${stock.symbol || stock.ticker}, Exchange: ${stock.exchange || "Unknown"})\nFinancials:\n${finSummary || "None."}\nSEC Filings:\n${secFilings.slice(0, 8).map(f => `- ${f.form} (${f.date}): ${f.url}`).join("\n") || "None."}\nPublic Context:\n${pubNotes.join("\n") || "None."}`;
+
+  if (focus === "quality") {
+    return `${header}\nBusiness Overview Excerpt:\n${excerpts.biz || "None."}\n\nFocus ONLY on Business Quality and Economic Moat (do NOT analyse management or risks). Return ONLY \`\`\`json ... \`\`\` with:\n{\n  "businessQuality": { "score": 0, "summary": "...", "detailedNarrative": "Multi-paragraph plain-English explanation of business model, main revenue sources, stability, scalability, operational consistency", "revenueSources": ["..."], "strengths": ["..."], "weaknesses": ["..."] },\n  "economicMoat": { "score": 0, "verdict": "None|Narrow|Wide", "summary": "...", "detailedNarrative": "Detailed written explanation of competitive advantages and durability", "factors": { "brandPower": "...", "switchingCosts": "...", "networkEffects": "...", "costAdvantage": "...", "economiesOfScale": "...", "ipAndPatents": "...", "distribution": "...", "regulatory": "...", "customerLoyalty": "..." }, "whatProtectsIt": "...", "whatCouldDestroyIt": "..." },\n  "citedSources": [{ "source": "...", "title": "...", "date": "...", "url": "..." }]\n}`;
+  }
+  if (focus === "management") {
+    return `${header}\nProxy / Executive Excerpt:\n${excerpts.proxy || "None."}\n\nFocus ONLY on Management, Leadership, and the Current CEO's past & current track record (do NOT analyse moat or risks). Investigate what the current CEO achieved BEFORE joining this company AND what they achieved AT this company. Return ONLY \`\`\`json ... \`\`\` with:\n{\n  "management": { "score": 0, "summary": "...", "ceoDeepDive": { "name": "...", "tenure": "...", "beforeJoiningCompany": "Detailed career history, prior roles/companies, and achievements or failures before joining", "atCurrentCompany": "Key achievements, capital allocation, and missteps at this company" }, "executives": [{ "role": "CFO|Founder|Chair", "name": "...", "backgroundAndTrackRecord": "...", "achievementsAndFailures": "..." }], "integrityAndTransparency": "...", "insiderOwnershipAndComp": "...", "strategicExecution": "..." },\n  "capitalAllocation": { "score": 0, "summary": "...", "acquisitions": "...", "buybacksAndDividends": "...", "reinvestment": "..." },\n  "citedSources": [{ "source": "...", "title": "...", "date": "...", "url": "..." }]\n}`;
+  }
+  if (focus === "risks") {
+    return `${header}\n10-Q / 10-K Risk Excerpts:\n${excerpts.qRisk || ""}\n${excerpts.kRisk || ""}\n\nFocus ONLY on Risks (do NOT analyse moat or management). Separate risks explicitly cited in the company's quarterly/annual reports and management speeches from future short-term and long-term structural threats. Return ONLY \`\`\`json ... \`\`\` with:\n{\n  "risks": {\n    "disclosedInFilingsAndSpeeches": ["..."],\n    "shortTerm": [{ "risk": "...", "likelihood": "Low|Medium|High", "impact": "Low|Medium|High", "warningSigns": "...", "consequences": "..." }],\n    "longTerm": [{ "risk": "...", "likelihood": "Low|Medium|High", "impact": "Low|Medium|High", "warningSigns": "...", "consequences": "..." }]\n  },\n  "citedSources": [{ "source": "...", "title": "...", "date": "...", "url": "..." }]\n}`;
+  }
+  return `${header}\nExcerpts:\n${excerpts.qRisk || ""} ${excerpts.kRisk || ""} ${excerpts.proxy || ""}\n\nReturn ONLY \`\`\`json ... \`\`\` with:\n{\n  "overallConclusion": "...",\n  "scores": { "businessQuality": 0, "economicMoat": 0, "management": 0, "capitalAllocation": 0, "competitivePosition": 0, "industryOutlook": 0, "longTermProspects": 0 },\n  "sections": {\n    "businessQuality": { "score": 0, "summary": "...", "detailedNarrative": "...", "revenueSources": ["..."], "strengths": ["..."], "weaknesses": ["..."] },\n    "economicMoat": { "score": 0, "verdict": "None|Narrow|Wide", "summary": "...", "detailedNarrative": "...", "factors": { "brandPower": "...", "switchingCosts": "...", "networkEffects": "...", "costAdvantage": "...", "economiesOfScale": "...", "ipAndPatents": "...", "distribution": "...", "regulatory": "...", "customerLoyalty": "..." }, "whatProtectsIt": "...", "whatCouldDestroyIt": "..." },\n    "management": { "score": 0, "summary": "...", "ceoDeepDive": { "name": "...", "tenure": "...", "beforeJoiningCompany": "...", "atCurrentCompany": "..." }, "executives": [{ "role": "CFO|Founder|Chair", "name": "...", "backgroundAndTrackRecord": "...", "achievementsAndFailures": "..." }], "integrityAndTransparency": "...", "insiderOwnershipAndComp": "...", "strategicExecution": "..." },\n    "capitalAllocation": { "score": 0, "summary": "...", "acquisitions": "...", "buybacksAndDividends": "...", "reinvestment": "..." },\n    "competitivePosition": { "score": 0, "summary": "...", "competitors": [{ "name": "...", "comparison": "..." }] },\n    "industryOutlook": { "score": 0, "trend": "Growing|Stagnating|Declining", "summary": "..." },\n    "risks": { "disclosedInFilingsAndSpeeches": ["..."], "shortTerm": [{ "risk": "...", "likelihood": "Low|Medium|High", "impact": "Low|Medium|High", "warningSigns": "...", "consequences": "..." }], "longTerm": [{ "risk": "...", "likelihood": "Low|Medium|High", "impact": "Low|Medium|High", "warningSigns": "...", "consequences": "..." }] },\n    "longTermProspects": { "score": 0, "summary": "..." }\n  },\n  "citedSources": [{ "source": "...", "title": "...", "date": "...", "url": "..." }]\n}`;
 }
 
 module.exports = async function handler(req, res) {
@@ -170,60 +173,33 @@ module.exports = async function handler(req, res) {
 
     if (action === "analyze") {
       if (!stock.ticker) return res.status(400).json({ error: "Missing stock ticker" });
+      const focus = ["quality", "management", "risks", "full"].includes(body.focus) ? body.focus : "full";
       const [secFilings, pubWeb] = await Promise.all([fetchSecFilingsContext(body.cik || stock.cik), fetchPublicWebContext(stock)]);
       const latest10Q = secFilings.find(f => f.form === "10-Q" || f.form === "10-Q/A");
       const latest10K = secFilings.find(f => f.form === "10-K" || f.form === "10-K/A" || f.form === "20-F");
       const latestProxy = secFilings.find(f => f.form === "DEF 14A");
-      const [qRiskText, kRiskText, proxyText] = await Promise.all([
-        latest10Q ? fetchFilingExcerpt(latest10Q.url, ["risk factors", "forward-looking"]) : "",
-        latest10K ? fetchFilingExcerpt(latest10K.url, ["item 1a. risk factors", "risk factors"]) : "",
-        latestProxy ? fetchFilingExcerpt(latestProxy.url, ["chief executive officer", "executive officers", "biography"]) : "",
-      ]);
 
-      const sys = `You are an institutional equity research analyst for FinLens.
-Rules:
-1. Rely on the verified FinLens financials, SEC filings, filing excerpts, and public sources provided (plus web search when enabled).
-2. NEVER fabricate sources, figures, management history, or achievements. If a detail cannot be verified, explicitly state "Could not be verified".
-3. Explain business quality, competitive advantage (moat), CEO history (both BEFORE joining and AT the company), and disclosed/future risks clearly in rich, plain-English prose.
-4. Evaluate business quality independently of stock valuation.
-5. Tag key claims with [FACT], [MGMT], [3RD-PARTY], or [AI].
-6. Output ONLY a single valid JSON block wrapped in \`\`\`json ... \`\`\`.`;
+      const excerpts = {};
+      if (focus === "quality" && latest10K) excerpts.biz = await fetchFilingExcerpt(latest10K.url, ["item 1. business", "our business", "overview"]);
+      if (focus === "management" && latestProxy) excerpts.proxy = await fetchFilingExcerpt(latestProxy.url, ["chief executive officer", "executive officers", "biography"]);
+      if (focus === "risks") {
+        const [qr, kr] = await Promise.all([
+          latest10Q ? fetchFilingExcerpt(latest10Q.url, ["risk factors", "forward-looking"]) : "",
+          latest10K ? fetchFilingExcerpt(latest10K.url, ["item 1a. risk factors", "risk factors"]) : "",
+        ]);
+        excerpts.qRisk = qr; excerpts.kRisk = kr;
+      }
+      if (focus === "full") {
+        const [qr, kr, pr] = await Promise.all([
+          latest10Q ? fetchFilingExcerpt(latest10Q.url, ["risk factors"], 2200) : "",
+          latest10K ? fetchFilingExcerpt(latest10K.url, ["item 1a. risk factors"], 2200) : "",
+          latestProxy ? fetchFilingExcerpt(latestProxy.url, ["chief executive officer", "executive officers"], 2200) : "",
+        ]);
+        excerpts.qRisk = qr; excerpts.kRisk = kr; excerpts.proxy = pr;
+      }
 
-      const prompt = `Conduct an in-depth investment research evaluation for ${stock.name || stock.ticker} (${stock.symbol || stock.ticker}, Exchange: ${stock.exchange || "Unknown"}).
-
-Verified FinLens Financials:
-${body.financialSummary || "None."}
-
-Recent SEC Filings:
-${secFilings.slice(0, 10).map(f => `- ${f.form} (${f.date}): ${f.url}`).join("\n") || "None."}
-
-10-Q / 10-K Risk Excerpts:
-${qRiskText ? `[10-Q Excerpt]: ${qRiskText}` : ""}
-${kRiskText ? `[10-K Risk Excerpt]: ${kRiskText}` : ""}
-
-DEF 14A Proxy / Executive Excerpt:
-${proxyText || "None."}
-
-Public News & Background:
-${pubWeb.notes.join("\n") || "None."}
-
-Return JSON with this exact schema:
-{
-  "overallConclusion": "Concise independent business quality conclusion",
-  "scores": { "businessQuality": 0, "economicMoat": 0, "management": 0, "capitalAllocation": 0, "competitivePosition": 0, "industryOutlook": 0, "longTermProspects": 0 },
-  "sections": {
-    "businessQuality": { "score": 0, "summary": "2-3 sentence summary", "detailedNarrative": "Detailed multi-paragraph written explanation of the business model, how it earns money, stability, scalability, and operational quality", "revenueSources": ["..."], "strengths": ["..."], "weaknesses": ["..."] },
-    "economicMoat": { "score": 0, "verdict": "None|Narrow|Wide", "summary": "...", "detailedNarrative": "Detailed written explanation of competitive advantages and why rivals struggle or succeed", "factors": { "brandPower": "...", "switchingCosts": "...", "networkEffects": "...", "costAdvantage": "...", "economiesOfScale": "...", "ipAndPatents": "...", "distribution": "...", "regulatory": "...", "customerLoyalty": "..." }, "whatProtectsIt": "...", "whatCouldDestroyIt": "..." },
-    "management": { "score": 0, "summary": "...", "ceoDeepDive": { "name": "...", "tenure": "...", "beforeJoiningCompany": "Detailed history of what the current CEO did and achieved before joining this company", "atCurrentCompany": "Detailed record of what the CEO has achieved or misstepped on at this company" }, "executives": [{ "role": "CFO|Founder|Chair", "name": "...", "backgroundAndTrackRecord": "...", "achievementsAndFailures": "..." }], "integrityAndTransparency": "...", "insiderOwnershipAndComp": "...", "strategicExecution": "..." },
-    "capitalAllocation": { "score": 0, "summary": "...", "acquisitions": "...", "buybacksAndDividends": "...", "reinvestment": "..." },
-    "competitivePosition": { "score": 0, "summary": "...", "competitors": [{ "name": "...", "comparison": "..." }] },
-    "industryOutlook": { "score": 0, "trend": "Growing|Stagnating|Declining", "summary": "..." },
-    "risks": { "disclosedInFilingsAndSpeeches": ["Risks explicitly cited in quarterly/annual reports or management commentary/speeches"], "shortTerm": [{ "risk": "...", "likelihood": "Low|Medium|High", "impact": "Low|Medium|High", "warningSigns": "...", "consequences": "..." }], "longTerm": [{ "risk": "...", "likelihood": "Low|Medium|High", "impact": "Low|Medium|High", "warningSigns": "...", "consequences": "..." }] },
-    "longTermProspects": { "score": 0, "summary": "..." }
-  },
-  "citedSources": [{ "source": "...", "title": "...", "date": "...", "url": "..." }]
-}`;
-
+      const sys = `You are an institutional equity research analyst for FinLens. Never fabricate sources, figures, or history—state "Could not be verified" if unknown. Evaluate business quality independently of valuation. Tag key claims with [FACT], [MGMT], [3RD-PARTY], or [AI]. Output ONLY valid JSON in \`\`\`json ... \`\`\`.`;
+      const prompt = buildFocusedPrompt(focus, stock, body.financialSummary, secFilings, excerpts, pubWeb.notes);
       const ai = await callGemini(prompt, sys, []);
       const parsed = extractJsonBlock(ai.text);
       const seen = new Set(), sources = [];
@@ -232,19 +208,14 @@ Return JSON with this exact schema:
         seen.add(item.url);
         sources.push({ source: item.source || safeHost(item.url), title: item.title || item.url, date: item.date || "", url: item.url });
       }
-      return res.status(200).json({
-        symbol: stock.symbol || stock.ticker, generatedAt: new Date().toISOString().slice(0, 10),
-        model: ai.model, report: parsed, rawText: parsed ? "" : ai.text,
-        sources, searchQueries: ai.searchQueries, searchSuggestionHtml: ai.searchSuggestionHtml,
-      });
+      return res.status(200).json({ symbol: stock.symbol || stock.ticker, focus, generatedAt: new Date().toISOString().slice(0, 10), model: ai.model, report: parsed, rawText: parsed ? "" : ai.text, sources, searchQueries: ai.searchQueries, searchSuggestionHtml: ai.searchSuggestionHtml });
     }
 
     if (action === "chat") {
       const question = (body.question || "").trim();
       if (!question) return res.status(400).json({ error: "Empty question" });
       const [secFilings, pubWeb] = await Promise.all([fetchSecFilingsContext(body.cik || stock.cik), fetchPublicWebContext(stock)]);
-      const sys = `You are FinLens's critical investment research assistant for ${stock.name || stock.ticker} (${stock.symbol || stock.ticker}).
-Challenge weak assumptions, separate business quality from valuation, tag [FACT], [MGMT], [3RD-PARTY], [AI], and never fabricate sources.`;
+      const sys = `You are FinLens's critical investment research assistant for ${stock.name || stock.ticker}. Challenge weak assumptions, separate business quality from valuation, tag [FACT], [MGMT], [3RD-PARTY], [AI], and never fabricate sources.`;
       const prompt = `Company: ${stock.name || stock.ticker}\nFinancials:\n${body.financialSummary || "None"}\nReport Summary:\n${body.reportSummary || "Not generated yet."}\nFilings:\n${secFilings.slice(0, 8).map(f => `- ${f.form} (${f.date}): ${f.url}`).join("\n") || "None"}\nNews:\n${pubWeb.notes.join("\n") || "None"}\nQuestion: ${question}`;
       const ai = await callGemini(prompt, sys, body.history || []);
       return res.status(200).json({ answer: ai.text, model: ai.model, sources: [...ai.webSources, ...secFilings.slice(0, 4), ...pubWeb.sources.slice(0, 4)], searchSuggestionHtml: ai.searchSuggestionHtml });
