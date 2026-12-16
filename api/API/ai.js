@@ -1,4 +1,5 @@
 let searchDisabledOnKey = false;
+const FALLBACK_MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash"];
 
 function setCors(req, res) {
   const allowed = process.env.ALLOWED_ORIGIN || "https://sbonelomkhungo123-code.github.io";
@@ -102,7 +103,7 @@ async function fetchPublicWebContext(stock) {
   return { sources, notes };
 }
 
-async function _postGemini(model, prompt, systemInstruction, history, useSearch, expectJson) {
+async function _postGemini(model, prompt, systemInstruction, history, useSearch, expectJson, useThinking = true) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const contents = [];
   if (Array.isArray(history)) {
@@ -114,12 +115,10 @@ async function _postGemini(model, prompt, systemInstruction, history, useSearch,
   contents.push({ role: "user", parts: [{ text: prompt }] });
 
   const genCfg = { maxOutputTokens: 16384 };
-  if (model.startsWith("gemini-4") || model.startsWith("gemini-3")) {
+  if (useThinking && (model.startsWith("gemini-4") || model.startsWith("gemini-3"))) {
     genCfg.thinkingConfig = { thinkingLevel: "low" };
   }
-  if (expectJson && !useSearch) {
-    genCfg.responseMimeType = "application/json";
-  }
+  if (expectJson && !useSearch) genCfg.responseMimeType = "application/json";
 
   const body = { systemInstruction: { parts: [{ text: systemInstruction }] }, contents, generationConfig: genCfg };
   if (useSearch) body.tools = [{ google_search: {} }];
@@ -137,23 +136,33 @@ async function _postGemini(model, prompt, systemInstruction, history, useSearch,
 }
 
 async function callGemini(prompt, systemInstruction, history, expectJson = false) {
-  const primary = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
-  let usedModel = primary;
+  const primary = process.env.GEMINI_MODEL || FALLBACK_MODELS[0];
+  const models = [primary, ...FALLBACK_MODELS.filter(m => m !== primary)];
   let searchUsed = !searchDisabledOnKey;
-  let resp = await _postGemini(primary, prompt, systemInstruction, history, searchUsed, expectJson);
+  let lastResp = null;
+  let usedModel = primary;
 
-  if (!resp.ok && searchUsed && (resp.status === 429 || resp.status === 403 || resp.status === 400)) {
-    searchDisabledOnKey = true;
-    searchUsed = false;
-    resp = await _postGemini(primary, prompt, systemInstruction, history, false, expectJson);
+  for (const model of models) {
+    usedModel = model;
+    let resp = await _postGemini(model, prompt, systemInstruction, history, searchUsed, expectJson, true);
+    if (!resp.ok && searchUsed && (resp.status === 429 || resp.status === 403 || resp.status === 400)) {
+      searchDisabledOnKey = true;
+      searchUsed = false;
+      resp = await _postGemini(model, prompt, systemInstruction, history, false, expectJson, true);
+    }
+    if (!resp.ok && resp.status === 400) {
+      resp = await _postGemini(model, prompt, systemInstruction, history, false, expectJson, false);
+    }
+    lastResp = resp;
+    if (resp.ok) break;
+    if (resp.status !== 429 && resp.status !== 404 && resp.status < 500) break;
   }
-  if (!resp.ok && resp.status === 429) {
-    usedModel = "gemini-3.5-flash-lite";
-    resp = await _postGemini(usedModel, prompt, systemInstruction, history, false, expectJson);
-  }
-  if (!resp.ok) throw new Error(resp.data?.error?.message || `Gemini API error ${resp.status}`);
 
-  const cand = resp.data?.candidates?.[0] || {};
+  if (!lastResp || !lastResp.ok) {
+    throw new Error(lastResp?.data?.error?.message || `Gemini API error ${lastResp?.status || 500}`);
+  }
+
+  const cand = lastResp.data?.candidates?.[0] || {};
   const text = (cand?.content?.parts || []).map(p => p.text || "").join("\n").trim();
   const gm = cand?.groundingMetadata || {};
   const webSources = (gm.groundingChunks || []).filter(c => c?.web?.uri).map(c => ({
@@ -185,7 +194,7 @@ module.exports = async function handler(req, res) {
 
   try {
     if (action === "health" || req.method === "GET") {
-      return res.status(200).json({ ok: true, geminiConfigured: !!process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || "gemini-4-hydrogen" });
+      return res.status(200).json({ ok: true, geminiConfigured: !!process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || FALLBACK_MODELS[0] });
     }
     if (!process.env.GEMINI_API_KEY) return res.status(500).json({ error: "GEMINI_API_KEY is not set." });
     if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
