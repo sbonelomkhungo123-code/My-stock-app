@@ -2,8 +2,7 @@ function setCors(req, res) {
   const allowed = process.env.ALLOWED_ORIGIN || "https://sbonelomkhungo123-code.github.io";
   const origin = req.headers.origin || "";
   const allow = (origin === allowed || origin.startsWith("http://localhost") || origin.startsWith("http://127.0.0.1") || origin.endsWith(".vercel.app"))
-    ? origin
-    : allowed;
+    ? origin : allowed;
   res.setHeader("Access-Control-Allow-Origin", allow);
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -49,15 +48,43 @@ async function fetchSecFilingsContext(cik) {
       });
     }
     return out;
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
-async function callGemini(prompt, systemInstruction, history) {
-  const model = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+async function fetchPublicWebContext(stock) {
+  const sources = [];
+  const notes = [];
+  const q = stock.market === "JSE" ? `${stock.ticker}.JO` : (stock.ticker || stock.name);
+  try {
+    const r = await fetch(`https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&newsCount=6`, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+    });
+    if (r.ok) {
+      const j = await r.json();
+      for (const n of (j.news || []).slice(0, 6)) {
+        if (!n.link) continue;
+        const dt = n.providerPublishTime ? new Date(n.providerPublishTime * 1000).toISOString().slice(0, 10) : "";
+        sources.push({ source: n.publisher || safeHost(n.link), title: n.title || n.link, date: dt, url: n.link });
+        notes.push(`- [${dt || "Recent"}] ${n.publisher || "News"}: ${n.title} (${n.link})`);
+      }
+    }
+  } catch {}
+  try {
+    const cleanName = (stock.name || stock.ticker).replace(/\s+(Inc\.?|Corp\.?|Corporation|Ltd\.?|Limited|plc|N\.V\.|Holdings)$/i, "").trim();
+    const w = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(cleanName)}`);
+    if (w.ok) {
+      const wj = await w.json();
+      if (wj.extract && wj.content_urls?.desktop?.page) {
+        sources.push({ source: "Wikipedia", title: wj.title || cleanName, date: "", url: wj.content_urls.desktop.page });
+        notes.push(`- Company Background (${wj.title}): ${wj.extract.slice(0, 600)}`);
+      }
+    }
+  } catch {}
+  return { sources, notes };
+}
 
+async function _postGemini(model, prompt, systemInstruction, history, useSearch) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const contents = [];
   if (Array.isArray(history)) {
     for (const h of history.slice(-10)) {
@@ -67,20 +94,39 @@ async function callGemini(prompt, systemInstruction, history) {
   }
   contents.push({ role: "user", parts: [{ text: prompt }] });
 
+  const body = { systemInstruction: { parts: [{ text: systemInstruction }] }, contents };
+  if (useSearch) body.tools = [{ google_search: {} }];
+
   const r = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstruction }] },
-      contents,
-      tools: [{ google_search: {} }],
-    }),
+    body: JSON.stringify(body),
   });
-
   const data = await r.json();
-  if (!r.ok) throw new Error(data?.error?.message || `Gemini API error ${r.status}`);
+  return { ok: r.ok, status: r.status, data };
+}
 
-  const cand = data?.candidates?.[0] || {};
+async function callGemini(prompt, systemInstruction, history) {
+  const primary = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
+  let resp = await _postGemini(primary, prompt, systemInstruction, history, true);
+  let usedModel = primary;
+  let searchUsed = true;
+
+  if (!resp.ok && (resp.status === 429 || resp.status === 403 || resp.status === 400)) {
+    // Free tier does not include Google Search grounding on Gemini 3/4; retry without search tool
+    searchUsed = false;
+    resp = await _postGemini(primary, prompt, systemInstruction, history, false);
+    if (!resp.ok && resp.status === 429) {
+      usedModel = "gemini-3.5-flash-lite";
+      resp = await _postGemini(usedModel, prompt, systemInstruction, history, false);
+    }
+  }
+
+  if (!resp.ok) {
+    throw new Error(resp.data?.error?.message || `Gemini API error ${resp.status}`);
+  }
+
+  const cand = resp.data?.candidates?.[0] || {};
   const text = (cand?.content?.parts || []).map(p => p.text || "").join("\n").trim();
   const gm = cand?.groundingMetadata || {};
   const webSources = (gm.groundingChunks || []).filter(c => c?.web?.uri).map(c => ({
@@ -88,7 +134,9 @@ async function callGemini(prompt, systemInstruction, history) {
   }));
 
   return {
-    text, model, webSources,
+    text,
+    model: searchUsed ? usedModel : `${usedModel} (Free Tier)`,
+    webSources,
     searchQueries: gm.webSearchQueries || [],
     searchSuggestionHtml: gm.searchEntryPoint?.renderedContent || "",
   };
@@ -120,15 +168,18 @@ module.exports = async function handler(req, res) {
 
     if (action === "analyze") {
       if (!stock.ticker) return res.status(400).json({ error: "Missing stock ticker" });
-      const secFilings = await fetchSecFilingsContext(body.cik || stock.cik);
+      const [secFilings, pubWeb] = await Promise.all([
+        fetchSecFilingsContext(body.cik || stock.cik),
+        fetchPublicWebContext(stock),
+      ]);
 
       const sys = `You are an institutional equity research analyst for FinLens.
 Rules:
-1. Use web search to retrieve current filings, investor relations disclosures, proxy statements (DEF 14A), executive histories, competitor disclosures, and credible financial news.
-2. NEVER fabricate sources, figures, management history, or achievements. If something cannot be verified, explicitly state "Could not be verified".
+1. Rely on the verified FinLens financials, SEC filings, and retrieved public sources provided below (plus web search when enabled).
+2. NEVER fabricate sources, figures, management history, or achievements. If a detail cannot be verified, explicitly state "Could not be verified".
 3. Evaluate business quality strictly independently of stock valuation. Do NOT assume a large or successful company has a wide moat.
-4. For Management & Leadership, investigate the CEO, CFO, founder (if applicable), and board across their FULL career histories (including prior companies, failures, and capital allocation track record).
-5. Tag key statements with prefixes: [FACT] (verified fact), [MGMT] (management statement), [3RD-PARTY] (third-party opinion), or [AI] (AI interpretation).
+4. For Management & Leadership, evaluate the CEO, CFO, founder (if applicable), and board across their full known career track record (including prior companies where verifiable; if unverified, say "Could not be verified").
+5. Tag key statements with prefixes: [FACT], [MGMT], [3RD-PARTY], or [AI].
 6. Output ONLY a single valid JSON block wrapped in \`\`\`json ... \`\`\` matching the requested schema.`;
 
       const prompt = `Conduct an independent investment research evaluation for ${stock.name || stock.ticker} (${stock.symbol || stock.ticker}, Exchange: ${stock.exchange || "Unknown"}).
@@ -137,7 +188,10 @@ Verified FinLens Financial Context:
 ${body.financialSummary || "No cached financial summary provided."}
 
 Recent SEC Filings Retrieved:
-${secFilings.length ? secFilings.map(f => `- ${f.form} | Filed: ${f.date} | Period: ${f.reportDate} | ${f.url}`).join("\n") : "None (use web search for official reports and investor relations)."}
+${secFilings.length ? secFilings.map(f => `- ${f.form} | Filed: ${f.date} | Period: ${f.reportDate} | ${f.url}`).join("\n") : "None."}
+
+Retrieved Public Sources & News:
+${pubWeb.notes.length ? pubWeb.notes.join("\n") : "None."}
 
 Return JSON with this exact structure:
 {
@@ -159,7 +213,7 @@ Return JSON with this exact structure:
       const ai = await callGemini(prompt, sys, []);
       const parsed = extractJsonBlock(ai.text);
       const seen = new Set(), sources = [];
-      for (const item of [...secFilings, ...ai.webSources, ...(parsed?.citedSources || [])]) {
+      for (const item of [...secFilings, ...pubWeb.sources, ...ai.webSources, ...(parsed?.citedSources || [])]) {
         if (!item?.url || seen.has(item.url)) continue;
         seen.add(item.url);
         sources.push({ source: item.source || safeHost(item.url), title: item.title || item.url, date: item.date || "", url: item.url });
@@ -179,10 +233,13 @@ Return JSON with this exact structure:
     if (action === "chat") {
       const question = (body.question || "").trim();
       if (!question) return res.status(400).json({ error: "Empty question" });
-      const secFilings = await fetchSecFilingsContext(body.cik || stock.cik);
+      const [secFilings, pubWeb] = await Promise.all([
+        fetchSecFilingsContext(body.cik || stock.cik),
+        fetchPublicWebContext(stock),
+      ]);
 
       const sys = `You are FinLens's critical, evidence-based investment research assistant for ${stock.name || stock.ticker} (${stock.symbol || stock.ticker}).
-- Use the provided FinLens financials, SEC filings, and live web search.
+- Use the provided FinLens financials, SEC filings, and public sources (plus web search when enabled).
 - Challenge weak assumptions or over-optimistic theses rather than simply agreeing with the user.
 - Separate business quality from valuation.
 - Tag statements with [FACT], [MGMT], [3RD-PARTY], or [AI], and cite sources with dates and links. Never fabricate figures or sources.`;
@@ -197,13 +254,16 @@ ${body.reportSummary || "Not generated yet."}
 Recent SEC Filings:
 ${secFilings.slice(0, 8).map(f => `- ${f.form} (${f.date}): ${f.url}`).join("\n") || "None"}
 
+Retrieved Public Sources:
+${pubWeb.notes.join("\n") || "None"}
+
 User Question: ${question}`;
 
       const ai = await callGemini(prompt, sys, body.history || []);
       return res.status(200).json({
         answer: ai.text,
         model: ai.model,
-        sources: [...ai.webSources, ...secFilings.slice(0, 4)],
+        sources: [...ai.webSources, ...secFilings.slice(0, 4), ...pubWeb.sources.slice(0, 4)],
         searchSuggestionHtml: ai.searchSuggestionHtml,
       });
     }
