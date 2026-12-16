@@ -43,7 +43,11 @@ function scoreColorClass(n) {
   return v >= 7.5 ? "pos" : (v <= 4.5 ? "neg" : "warn");
 }
 
-async function runAiAnalysis(data, forceRefresh, onDone, onError) {
+function aiCacheKey(focus, stockKey) {
+  return focus === "full" ? `finlens_ai_report_v1_${stockKey}` : `finlens_ai_${focus}_v1_${stockKey}`;
+}
+
+async function runAiAnalysis(data, focus, forceRefresh, onDone, onError) {
   if (aiBusy) return;
   aiBusy = true;
   const key = stockStorageKey(currentStock);
@@ -54,13 +58,14 @@ async function runAiAnalysis(data, forceRefresh, onDone, onError) {
       body: JSON.stringify({
         stock: currentStock,
         cik: data?.cik || "",
+        focus,
         financialSummary: buildFinancialSummaryForAi(currentStock, data),
         refresh: !!forceRefresh
       })
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
-    safeSet(`finlens_ai_report_v1_${key}`, json);
+    safeSet(aiCacheKey(focus, key), json);
     aiBusy = false;
     onDone(json);
   } catch (e) {
@@ -90,7 +95,7 @@ function renderQualityBlocksHtml(sec, sc) {
 }
 
 function renderManagementBlocksHtml(sec, sc) {
-  const mgmt = sec.management || {}, ceo = mgmt.ceoDeepDive || {};
+  const mgmt = sec.management || {}, ceo = mgmt.ceoDeepDive || {}, cap = sec.capitalAllocation || {};
   return `
     <div class="ai-block">
       <div class="ai-block-head"><h4>CEO &amp; Leadership Track Record</h4><span class="badge num">${esc(mgmt.score ?? sc.management ?? "—")}/10</span></div>
@@ -105,6 +110,7 @@ function renderManagementBlocksHtml(sec, sc) {
       ${mgmt.integrityAndTransparency ? `<div class="ai-sub">Integrity &amp; Transparency</div><p>${formatAiProse(mgmt.integrityAndTransparency)}</p>` : ""}
       ${mgmt.insiderOwnershipAndComp ? `<div class="ai-sub">Insider Ownership &amp; Compensation</div><p>${formatAiProse(mgmt.insiderOwnershipAndComp)}</p>` : ""}
       ${mgmt.strategicExecution ? `<div class="ai-sub">Strategic Execution</div><p>${formatAiProse(mgmt.strategicExecution)}</p>` : ""}
+      ${cap.summary ? `<div class="ai-sub">Capital Allocation (${esc(cap.score ?? sc.capitalAllocation ?? "—")}/10)</div><p>${formatAiProse(cap.summary)}</p>` : ""}
     </div>`;
 }
 
@@ -124,35 +130,38 @@ function renderRisksBlocksHtml(sec) {
 function renderAiSpotlightCard(mountEl, type, data) {
   if (!mountEl) return;
   const key = stockStorageKey(currentStock);
-  const savedReport = safeGet(`finlens_ai_report_v1_${key}`, null);
+  const saved = safeGet(aiCacheKey(type, key), null);
   const titles = {
-    quality: "🤖 AI Business Quality & Competitive Advantage Analysis",
-    management: "🤖 AI CEO Past, Achievements & Leadership Analysis",
-    risks: "🤖 AI Risk Analysis (Reports, Speeches & Future Threats)"
+    quality: "🤖 AI Business Quality & Competitive Advantage",
+    management: "🤖 AI CEO Past, Achievements & Leadership",
+    risks: "🤖 AI Risks (Quarterly/Annual Reports, Speeches & Future)"
   };
   const btnLabels = {
-    quality: "✨ Analyse Business Quality & Moat",
-    management: "✨ Analyse CEO & Leadership History",
+    quality: "✨ Analyse Quality & Moat",
+    management: "✨ Analyse CEO & Leadership",
     risks: "✨ Analyse Disclosed & Future Risks"
   };
 
   let inner = "";
-  if (savedReport?.report?.sections) {
-    const rep = savedReport.report, sc = rep.scores || {}, sec = rep.sections || {};
+  if (saved?.report) {
+    const rep = saved.report, sec = rep.sections || rep, sc = rep.scores || {};
     inner = type === "quality" ? renderQualityBlocksHtml(sec, sc) : (type === "management" ? renderManagementBlocksHtml(sec, sc) : renderRisksBlocksHtml(sec));
-  } else if (savedReport?.rawText) {
-    inner = `<div class="ai-block"><p>${formatAiProse(savedReport.rawText)}</p></div>`;
+    if (saved.sources?.length) {
+      inner += `<div class="ai-msg-srcs" style="margin-top:10px;">${saved.sources.slice(0, 6).map(s => `<a href="${esc(safeHref(s.url))}" target="_blank" rel="noopener">${esc(s.source || s.title)} ↗</a>`).join(" ")}</div>`;
+    }
+  } else if (saved?.rawText) {
+    inner = `<div class="ai-block"><p>${formatAiProse(saved.rawText)}</p></div>`;
   } else {
-    inner = `<div class="loading-msg" style="padding:14px;">Tap the button above to let Gemini analyse <strong>${esc(currentStock.name || currentStock.ticker)}</strong> using SEC filings, public reports, and recent commentary.</div>`;
+    inner = `<div class="loading-msg" style="padding:14px;">Tap the button above to run a focused AI analysis on <strong>${esc(currentStock.ticker)}</strong> for this section only.</div>`;
   }
 
   mountEl.innerHTML = `
     <div class="card">
       <div class="controls-row">
         <h3 class="section-label">${titles[type]}</h3>
-        <button class="primary-btn" id="spotAiBtn-${type}" ${aiBusy ? "disabled" : ""}>${aiBusy ? "⏳ Analysing..." : (savedReport ? "↻ Refresh AI" : btnLabels[type])}</button>
+        <button class="primary-btn" id="spotAiBtn-${type}" ${aiBusy ? "disabled" : ""}>${aiBusy ? "⏳ Analysing..." : (saved ? "↻ Refresh AI" : btnLabels[type])}</button>
       </div>
-      ${savedReport ? `<div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">Generated ${esc(savedReport.generatedAt)} • ${esc(savedReport.model || "Gemini")} • Independent of valuation</div>` : ""}
+      ${saved ? `<div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">Generated ${esc(saved.generatedAt)} • ${esc(saved.model || "Gemini")} • Independent of valuation</div>` : ""}
       <div id="spotAiErr-${type}" class="info-banner hidden" style="background:var(--red-soft);border-color:rgba(239,68,68,0.4);color:#fca5a5;"></div>
       ${inner}
     </div>`;
@@ -160,7 +169,7 @@ function renderAiSpotlightCard(mountEl, type, data) {
   document.getElementById(`spotAiBtn-${type}`).onclick = () => {
     const btn = document.getElementById(`spotAiBtn-${type}`);
     btn.disabled = true; btn.textContent = "⏳ Analysing...";
-    runAiAnalysis(data, !!savedReport, () => renderActiveSection(data), msg => {
+    runAiAnalysis(data, type, !!saved, () => renderActiveSection(data), msg => {
       renderAiSpotlightCard(mountEl, type, data);
       const err = document.getElementById(`spotAiErr-${type}`);
       if (err) { err.textContent = "Error: " + msg; err.classList.remove("hidden"); }
@@ -170,14 +179,14 @@ function renderAiSpotlightCard(mountEl, type, data) {
 
 function renderSectionAiAnalyst(stage, data) {
   const key = stockStorageKey(currentStock);
-  const savedReport = safeGet(`finlens_ai_report_v1_${key}`, null);
+  const savedReport = safeGet(aiCacheKey("full", key), null);
   const savedChat = safeGet(`finlens_ai_chat_v1_${key}`, []);
 
   stage.innerHTML = `
     <div class="card">
       <div class="controls-row">
         <div class="mini-pills">
-          <button class="mini-pill ${activeAiSubTab === "report" ? "active" : ""}" data-aitab="report">📄 Research Report</button>
+          <button class="mini-pill ${activeAiSubTab === "report" ? "active" : ""}" data-aitab="report">📄 Full Report</button>
           <button class="mini-pill ${activeAiSubTab === "sources" ? "active" : ""}" data-aitab="sources">📚 Sources (${savedReport?.sources?.length || 0})</button>
           <button class="mini-pill ${activeAiSubTab === "chat" ? "active" : ""}" data-aitab="chat">💬 Research Chat (${savedChat.length})</button>
         </div>
@@ -212,24 +221,23 @@ function renderSectionAiAnalyst(stage, data) {
 function renderAiReportTab(body, stage, data, savedReport) {
   const headerBar = `
     <div class="controls-row" style="margin-bottom:12px;">
-      <div style="font-size:12px;color:var(--muted);">${savedReport ? `Generated ${esc(savedReport.generatedAt)} • ${esc(savedReport.model || "Gemini")}` : `Full AI research report (populates Sections 4, 5, 6 & 7)`}</div>
-      <button id="runAiAnalyzeBtn" class="primary-btn" ${aiBusy ? "disabled" : ""}>${aiBusy ? "⏳ Researching..." : (savedReport ? "↻ Refresh Report" : "✨ Generate Research Report")}</button>
+      <div style="font-size:12px;color:var(--muted);">${savedReport ? `Generated ${esc(savedReport.generatedAt)} • ${esc(savedReport.model || "Gemini")}` : `Complete 9-part research report (or open Sections 5, 6, 7 for focused single-topic analysis)`}</div>
+      <button id="runAiAnalyzeBtn" class="primary-btn" ${aiBusy ? "disabled" : ""}>${aiBusy ? "⏳ Researching..." : (savedReport ? "↻ Refresh Report" : "✨ Generate Full Report")}</button>
     </div>
     <div id="aiReportErr" class="info-banner hidden" style="background:var(--red-soft);border-color:rgba(239,68,68,0.4);color:#fca5a5;"></div>`;
 
   if (!savedReport) {
-    body.innerHTML = headerBar + `<div class="loading-msg">Tap <strong>Generate Research Report</strong> for a full evaluation of <strong>${esc(currentStock.name || currentStock.ticker)}</strong>.</div>`;
+    body.innerHTML = headerBar + `<div class="loading-msg">Tap <strong>Generate Full Report</strong> for an all-in-one evaluation of <strong>${esc(currentStock.name || currentStock.ticker)}</strong>.</div>`;
   } else if (savedReport.report) {
     const rep = savedReport.report, sc = rep.scores || {}, sec = rep.sections || {};
     const scoreItems = [["Business Quality", sc.businessQuality], ["Economic Moat", sc.economicMoat], ["Management", sc.management], ["Capital Alloc.", sc.capitalAllocation], ["Competitive Pos.", sc.competitivePosition], ["Industry", sc.industryOutlook], ["Long-Term", sc.longTermProspects]];
-    const cap = sec.capitalAllocation || {}, comp = sec.competitivePosition || {}, ind = sec.industryOutlook || {}, ltp = sec.longTermProspects || {};
+    const comp = sec.competitivePosition || {}, ind = sec.industryOutlook || {}, ltp = sec.longTermProspects || {};
     body.innerHTML = headerBar + `
       <div class="info-banner">Scores measure business quality independently of valuation. <span class="ai-tag ai-tag-fact">FACT</span> <span class="ai-tag ai-tag-mgmt">MGMT</span> <span class="ai-tag ai-tag-third">3RD-PARTY</span> <span class="ai-tag ai-tag-ai">AI</span></div>
       <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));">${scoreItems.map(([l, v]) => `<div class="stat-box"><span>${esc(l)}</span><strong class="num ${scoreColorClass(v)}">${v != null ? `${esc(v)}/10` : "—"}</strong></div>`).join("")}</div>
       <div class="ai-block"><h4>9. Overall Research Conclusion</h4><p>${formatAiProse(rep.overallConclusion)}</p></div>
       ${renderQualityBlocksHtml(sec, sc)}
       ${renderManagementBlocksHtml(sec, sc)}
-      <div class="ai-block"><div class="ai-block-head"><h4>4. Capital Allocation</h4><span class="badge num">${esc(cap.score ?? sc.capitalAllocation ?? "—")}/10</span></div><p>${formatAiProse(cap.summary)}</p>${cap.acquisitions ? `<div class="ai-sub">Acquisitions</div><p>${formatAiProse(cap.acquisitions)}</p>` : ""}${cap.buybacksAndDividends ? `<div class="ai-sub">Buybacks &amp; Dividends</div><p>${formatAiProse(cap.buybacksAndDividends)}</p>` : ""}${cap.reinvestment ? `<div class="ai-sub">Reinvestment</div><p>${formatAiProse(cap.reinvestment)}</p>` : ""}</div>
       <div class="ai-block"><div class="ai-block-head"><h4>5. Competitive Position</h4><span class="badge num">${esc(comp.score ?? sc.competitivePosition ?? "—")}/10</span></div><p>${formatAiProse(comp.summary)}</p>${(comp.competitors || []).map(c => `<div class="flag-item" style="align-items:flex-start;"><div><strong>${esc(c.name)}</strong><div>${formatAiProse(c.comparison)}</div></div></div>`).join("")}</div>
       <div class="ai-block"><div class="ai-block-head"><h4>6. Industry Outlook</h4><span class="badge">${esc(ind.trend || "Outlook")} • ${esc(ind.score ?? sc.industryOutlook ?? "—")}/10</span></div><p>${formatAiProse(ind.summary)}</p></div>
       ${renderRisksBlocksHtml(sec)}
@@ -241,7 +249,7 @@ function renderAiReportTab(body, stage, data, savedReport) {
   document.getElementById("runAiAnalyzeBtn").onclick = () => {
     const btn = document.getElementById("runAiAnalyzeBtn");
     btn.disabled = true; btn.textContent = "⏳ Researching...";
-    runAiAnalysis(data, !!savedReport, () => renderSectionAiAnalyst(stage, data), msg => {
+    runAiAnalysis(data, "full", !!savedReport, () => renderSectionAiAnalyst(stage, data), msg => {
       renderAiReportTab(body, stage, data, savedReport);
       const err = document.getElementById("aiReportErr");
       if (err) { err.textContent = "Analysis error: " + msg; err.classList.remove("hidden"); }
@@ -251,7 +259,7 @@ function renderAiReportTab(body, stage, data, savedReport) {
 
 function renderAiSourcesTab(body, savedReport) {
   if (!savedReport || !(savedReport.sources || []).length) {
-    body.innerHTML = `<div class="loading-msg">Generate a Research Report first to view verified SEC filings and web citations.</div>`;
+    body.innerHTML = `<div class="loading-msg">Generate a Full Report first to view retrieved SEC filings and web citations.</div>`;
     return;
   }
   body.innerHTML = `<div class="section-head"><h3 class="section-label">Retrieved Sources &amp; Citations (${savedReport.sources.length})</h3></div>${savedReport.sources.map(s => `<div class="flag-item" style="align-items:flex-start;"><div style="min-width:0;"><strong style="font-size:12px;color:#93c5fd;">${esc(s.source)}${s.date ? ` • ${esc(s.date)}` : ""}</strong><div style="word-break:break-word;">${esc(s.title)}</div></div><a class="secondary-btn" style="text-decoration:none;white-space:nowrap;" href="${esc(safeHref(s.url))}" target="_blank" rel="noopener">Open ↗</a></div>`).join("")}`;
