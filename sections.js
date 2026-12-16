@@ -274,4 +274,95 @@ function renderStatementWorkspace(container, data, isQuarterly) {
         <div class="verify-item full"><span>XBRL Concept / Tag</span><strong>${esc(xbrlTag)}</strong></div>
       </div>
       <div class="source-bar" style="margin-top:10px;">
-        <span>Re
+        <span>Retrieved: ${esc(data.retrieved || "—")}</span>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          ${cm && cm.rUrl ? `<a href="${esc(cm.rUrl)}" target="_blank" rel="noopener">Open Statement Sheet (${esc(cm.rFile || "R.htm")}) ↗</a>` : ""}
+          ${filing && filing.url ? `<a href="${esc(filing.url)}" target="_blank" rel="noopener">Open Original ${esc(filing.form)} ↗</a>` : ""}
+          ${data.cik ? `<a href="https://www.sec.gov/edgar/browse/?CIK=${encodeURIComponent(data.cik)}" target="_blank" rel="noopener">All SEC Filings ↗</a>` : ""}
+        </div>
+      </div>
+    </div>
+    ${valInfo ? `
+      <div class="verify-card" style="border-color:var(--border);margin-top:10px;">
+        <div class="val-box-header" id="toggleValChecks">
+          <span style="font-size:12px;font-weight:700;">🛡️ Data Validation &amp; Reconciliation (${valInfo.totalChecks} checks)</span>
+          <span class="flag-badge ${valBadgeCls}">${esc(valBadge)}</span>
+        </div>
+        <div id="valChecksDrawer" class="hidden" style="margin-top:8px;">
+          ${(valInfo.checks || []).map(ch => {
+            const cCls = ch.status === "pass" ? "ok" : (ch.status === "unverified" ? "high" : "warn");
+            const cTxt = ch.status === "pass" ? "Pass" : (ch.status === "unverified" ? "Unverified" : "Check");
+            return `<div class="flag-item"><div><strong>${esc(ch.period)} • ${esc(ch.rule)}</strong><div style="font-size:11.5px;color:var(--muted);">${esc(ch.detail)}</div></div><span class="flag-badge ${cCls}">${cTxt}</span></div>`;
+          }).join("")}
+        </div>
+      </div>` : ""}`;
+
+  container.querySelectorAll("[data-metric]").forEach(b => {
+    b.onclick = () => { compareRevNet = false; selectedMetricKey = b.dataset.metric; selectedCell = { key: selectedMetricKey, yr: selectedCell.yr }; renderStatementWorkspace(container, data, isQuarterly); };
+  });
+  const cmpBtn = document.getElementById("cmpRevNetBtn");
+  if (cmpBtn) cmpBtn.onclick = () => { compareRevNet = !compareRevNet; renderStatementWorkspace(container, data, isQuarterly); };
+  container.querySelectorAll("[data-range]").forEach(b => { b.onclick = () => { yearRange = parseInt(b.dataset.range, 10); renderStatementWorkspace(container, data, isQuarterly); }; });
+  const yoyBtn = document.getElementById("yoyBtn");
+  if (yoyBtn) yoyBtn.onclick = () => { showYoYLine = !showYoYLine; renderStatementWorkspace(container, data, isQuarterly); };
+  const expBtn = document.getElementById("expandLinesBtn");
+  if (expBtn) expBtn.onclick = () => { expandStmtLines = !expandStmtLines; renderStatementWorkspace(container, data, isQuarterly); };
+  const valTog = document.getElementById("toggleValChecks");
+  if (valTog) valTog.onclick = () => document.getElementById("valChecksDrawer").classList.toggle("hidden");
+  container.querySelectorAll(".val-cell").forEach(td => {
+    td.onclick = () => { selectedCell = { key: td.dataset.cellKey, yr: td.dataset.cellYr }; renderStatementWorkspace(container, data, isQuarterly); };
+  });
+  drawStmtChart(displayYears, stmtData, activeDef, data.currency);
+}
+
+function drawStmtChart(years, stmtData, activeDef, currency) {
+  const canvas = document.getElementById("stmtChartCanvas");
+  if (!canvas) return;
+  destroyChart("stmt");
+  const ctx = canvas.getContext("2d");
+  if (compareRevNet) {
+    activeCharts.stmt = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: years,
+        datasets: [
+          { label: "Revenue", data: years.map(y => stmtData.revenue?.[y] ?? null), backgroundColor: "rgba(59, 130, 246, 0.82)", borderRadius: 4 },
+          { label: "Net Income", data: years.map(y => stmtData.netInc?.[y] ?? null), backgroundColor: "rgba(16, 185, 129, 0.85)", borderRadius: 4 }
+        ]
+      },
+      options: buildChartOpts(currency, false, false)
+    });
+    return;
+  }
+  const vals = years.map(y => stmtData[activeDef.key]?.[y] ?? null);
+  const yoy = years.map((y, i) => (i === 0 || vals[i] == null || vals[i - 1] == null || vals[i - 1] <= 0) ? null : ((vals[i] - vals[i - 1]) / vals[i - 1]) * 100);
+  const datasets = [{
+    type: "bar", label: activeDef.label, data: vals,
+    backgroundColor: vals.map(v => (v != null && v < 0) ? "rgba(239, 68, 68, 0.78)" : "rgba(16, 185, 129, 0.82)"),
+    borderRadius: 5, yAxisID: "y", order: 2
+  }];
+  if (showYoYLine) datasets.push({
+    type: "line", label: "YoY Growth %", data: yoy, borderColor: "#f59e0b", backgroundColor: "#f59e0b",
+    borderWidth: 2, pointRadius: 2.5, tension: 0.25, yAxisID: "y1", order: 1
+  });
+  activeCharts.stmt = new Chart(ctx, { data: { labels: years, datasets }, options: buildChartOpts(currency, !!activeDef.perShare, showYoYLine, false, !!activeDef.isShares) });
+}
+
+function buildChartOpts(currency, perShare, hasRightAxis, isPercent = false, isShares = false) {
+  const scales = {
+    x: { ticks: { color: "#94a3b8", font: { size: 10 }, maxRotation: 45 }, grid: { display: false } },
+    y: { position: "left", ticks: { color: "#94a3b8", font: { size: 10 }, callback: v => isPercent ? `${v.toFixed(1)}%` : (isShares ? formatShares(v) : formatMoney(v, currency, perShare)) }, grid: { color: "rgba(38, 50, 74, 0.55)" } }
+  };
+  if (hasRightAxis) scales.y1 = { position: "right", ticks: { color: "#f59e0b", font: { size: 10 }, callback: v => v.toFixed(0) + "%" }, grid: { drawOnChartArea: false } };
+  return {
+    responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+    plugins: {
+      legend: { labels: { color: "#f1f5f9", boxWidth: 11, font: { size: 11 } } },
+      tooltip: {
+        backgroundColor: "#111827", borderColor: "#243047", borderWidth: 1,
+        callbacks: { label: c => c.raw == null ? "" : ((c.dataset.yAxisID === "y1" || isPercent) ? `${c.dataset.label}: ${c.raw.toFixed(1)}%` : `${c.dataset.label}: ${isShares ? formatShares(c.raw) : formatMoney(c.raw, currency, perShare)}`) }
+      }
+    },
+    scales
+  };
+}
