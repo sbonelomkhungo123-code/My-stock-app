@@ -1,5 +1,5 @@
 let searchDisabledOnKey = false;
-const FALLBACK_MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash"];
+const FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.5-flash"];
 
 function setCors(req, res) {
   const allowed = process.env.ALLOWED_ORIGIN || "https://sbonelomkhungo123-code.github.io";
@@ -54,7 +54,7 @@ async function fetchSecFilingsContext(cik) {
   } catch { return []; }
 }
 
-async function fetchFilingExcerpt(url, keywords, maxChars = 2800) {
+async function fetchFilingExcerpt(url, keywords, maxChars = 2600) {
   if (!url || !url.includes("/Archives/")) return "";
   const ua = process.env.SEC_USER_AGENT || "FinLensResearch/1.0 (https://github.com/sbonelomkhungo123-code/My-stock-app)";
   try {
@@ -77,7 +77,7 @@ async function fetchPublicWebContext(stock) {
   const q = stock.market === "JSE" ? `${stock.ticker}.JO` : (stock.ticker || stock.name);
   try {
     const r = await fetch(`https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&newsCount=6`, {
-      headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(3500),
+      headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(3000),
     });
     if (r.ok) {
       const j = await r.json();
@@ -91,7 +91,7 @@ async function fetchPublicWebContext(stock) {
   } catch {}
   try {
     const cleanName = (stock.name || stock.ticker).replace(/\s+(Inc\.?|Corp\.?|Corporation|Ltd\.?|Limited|plc|N\.V\.|Holdings)$/i, "").trim();
-    const w = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(cleanName)}`, { signal: AbortSignal.timeout(3000) });
+    const w = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(cleanName)}`, { signal: AbortSignal.timeout(2500) });
     if (w.ok) {
       const wj = await w.json();
       if (wj.extract && wj.content_urls?.desktop?.page) {
@@ -123,16 +123,20 @@ async function _postGemini(model, prompt, systemInstruction, history, useSearch,
   const body = { systemInstruction: { parts: [{ text: systemInstruction }] }, contents, generationConfig: genCfg };
   if (useSearch) body.tools = [{ google_search: {} }];
 
-  const r = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(45000),
-  });
-  const txt = await r.text();
-  let data = {};
-  try { data = JSON.parse(txt); } catch { data = { error: { message: txt.slice(0, 200) } }; }
-  return { ok: r.ok, status: r.status, data };
+  try {
+    const r = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
+    });
+    const txt = await r.text();
+    let data = {};
+    try { data = JSON.parse(txt); } catch { data = { error: { message: txt.slice(0, 200) } }; }
+    return { ok: r.ok, status: r.status, data };
+  } catch (err) {
+    return { ok: false, status: 504, data: { error: { message: err.message || "Model request timed out" } } };
+  }
 }
 
 async function callGemini(prompt, systemInstruction, history, expectJson = false) {
