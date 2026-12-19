@@ -6,6 +6,7 @@ on:
       - "fetch_financials.py"
       - "sec_edgar.py"
       - "sec_filing_verifier.py"
+      - "sec_13f.py"
       - ".github/workflows/update.yml"
   schedule:
     - cron: "0 6 * * 1"
@@ -15,6 +16,10 @@ on:
         description: "Optional extra ticker (e.g. IBM or PIK.JO)"
         required: false
         default: ""
+      only_13f:
+        description: "Set to 1 to refresh only 13F investors (~20s)"
+        required: false
+        default: "0"
 
 permissions:
   contents: write
@@ -35,6 +40,7 @@ jobs:
       - name: Fetch SEC EDGAR & JSE financial statements
         env:
           EXTRA_TICKER: ${{ github.event.inputs.extra_ticker || '' }}
+          ONLY_13F: ${{ github.event.inputs.only_13f || '0' }}
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT || '' }}
         run: python fetch_financials.py
 
