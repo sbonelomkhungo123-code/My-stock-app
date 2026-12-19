@@ -111,49 +111,61 @@ function renderSectionFinancials(stage, data) {
   renderStatementWorkspace(body, data, false);
 }
 
-function enrichEbitda(data) {
-  const inc = { ...(data.income || {}) }, meta = { ...(data.meta?.income || {}) }, cf = data.cashflow || {};
-  const ebitda = { ...(inc.ebitda || {}) }, ebMeta = { ...(meta.ebitda || {}) };
-  (data.years || []).forEach(y => {
-    if (ebitda[y] == null) {
-      const op = inc.opInc?.[y], da = inc.da?.[y] ?? cf.daCf?.[y];
-      if (op != null && da != null) { ebitda[y] = op + da; ebMeta[y] = "C"; }
-    }
-  });
-  inc.ebitda = ebitda; meta.ebitda = ebMeta;
-  return { inc, ebMeta };
+function enrichStatementData(data, stmtName) {
+  const yrs = data.years || [];
+  const raw = data[stmtName] || {}, meta = { ...(data.meta?.[stmtName] || {}) };
+  if (stmtName === "income") {
+    const inc = { ...raw }, cf = data.cashflow || {};
+    const ebitda = { ...(inc.ebitda || {}) }, ebMeta = { ...(meta.ebitda || {}) };
+    const nonOp = { ...(inc.nonOpInc || {}) }, noMeta = { ...(meta.nonOpInc || {}) };
+    const totOp = { ...(inc.totalOpEx || {}) }, toMeta = { ...(meta.totalOpEx || {}) };
+    yrs.forEach(y => {
+      if (ebitda[y] == null) { const op = inc.opInc?.[y], da = inc.da?.[y] ?? cf.daCf?.[y]; if (op != null && da != null) { ebitda[y] = op + da; ebMeta[y] = "C"; } }
+      if (nonOp[y] == null) {
+        if (inc.pretaxInc?.[y] != null && inc.opInc?.[y] != null) { nonOp[y] = inc.pretaxInc[y] - inc.opInc[y]; noMeta[y] = "C"; }
+        else if (inc.interestIncome?.[y] != null || inc.interestExpense?.[y] != null) { nonOp[y] = (inc.interestIncome?.[y] || 0) - (inc.interestExpense?.[y] || 0); noMeta[y] = "C"; }
+      }
+      if (totOp[y] == null && (inc.costOfRevenue?.[y] != null || inc.opEx?.[y] != null)) {
+        totOp[y] = (inc.costOfRevenue?.[y] || 0) + (inc.opEx?.[y] || 0); toMeta[y] = "C";
+      }
+    });
+    inc.ebitda = ebitda; inc.nonOpInc = nonOp; inc.totalOpEx = totOp;
+    return { stmtData: inc, stmtMeta: { ...meta, ebitda: ebMeta, nonOpInc: noMeta, totalOpEx: toMeta } };
+  }
+  if (stmtName === "balance") {
+    const bal = { ...raw }, totEq = { ...(bal.totalEquity || {}) }, teMeta = { ...(meta.totalEquity || {}) }, netDebt = { ...(bal.netDebt || {}) }, ndMeta = { ...(meta.netDebt || {}) };
+    yrs.forEach(y => {
+      if (totEq[y] == null && bal.equity?.[y] != null) { totEq[y] = bal.equity[y] + (bal.nciEquity?.[y] || 0); teMeta[y] = bal.nciEquity?.[y] != null ? "C" : (meta.equity?.[y] || "R"); }
+      if (netDebt[y] == null && bal.debt?.[y] != null) {
+        const cashAll = bal.cashAndStInv?.[y] ?? ((bal.cash?.[y] != null || bal.stInvestments?.[y] != null) ? (bal.cash?.[y] || 0) + (bal.stInvestments?.[y] || 0) : null);
+        if (cashAll != null) { netDebt[y] = bal.debt[y] - cashAll; ndMeta[y] = "C"; }
+      }
+    });
+    bal.totalEquity = totEq; bal.netDebt = netDebt;
+    return { stmtData: bal, stmtMeta: { ...meta, totalEquity: teMeta, netDebt: ndMeta } };
+  }
+  return { stmtData: raw, stmtMeta: meta };
 }
 
 function computeTtmValue(data, stmtName, def, qSlice) {
   if (!qSlice || qSlice.length < 4) return null;
-  const qStmt = data.quarterly?.[stmtName] || {};
-  const getQVal = (k, qk) => {
-    if (k === "ebitda" && qStmt.ebitda?.[qk] == null) {
-      const op = data.quarterly?.income?.opInc?.[qk], da = data.quarterly?.income?.da?.[qk] ?? data.quarterly?.cashflow?.daCf?.[qk];
-      return (op != null && da != null) ? op + da : null;
-    }
-    return qStmt[k]?.[qk] ?? null;
-  };
+  const qData = { years: data.quarterly.periods, income: data.quarterly.income || {}, balance: data.quarterly.balance || {}, cashflow: data.quarterly.cashflow || {}, meta: data.quarterly.meta || {} };
+  const { stmtData } = enrichStatementData(qData, stmtName);
   const latestQ = qSlice[qSlice.length - 1];
-  if (stmtName === "balance" || def.isShares) return getQVal(def.key, latestQ);
+  if (stmtName === "balance" || def.isShares) return stmtData[def.key]?.[latestQ] ?? null;
   if (def.perShare) {
-    const netSum = qSlice.reduce((a, qk) => { const v = getQVal("netInc", qk); return (a == null || v == null) ? null : a + v; }, 0);
-    const sh = data.quarterly?.income?.[def.key === "basicEps" ? "basicShares" : "dilutedShares"]?.[latestQ];
+    const netSum = qSlice.reduce((a, qk) => { const v = qData.income?.netInc?.[qk]; return (a == null || v == null) ? null : a + v; }, 0);
+    const sh = qData.income?.[def.key === "basicEps" ? "basicShares" : "dilutedShares"]?.[latestQ];
     if (netSum != null && sh > 0) return netSum / sh;
-    return qSlice.reduce((a, qk) => { const v = getQVal(def.key, qk); return (a == null || v == null) ? null : a + v; }, 0);
+    return qSlice.reduce((a, qk) => { const v = stmtData[def.key]?.[qk]; return (a == null || v == null) ? null : a + v; }, 0);
   }
-  return qSlice.reduce((a, qk) => { const v = getQVal(def.key, qk); return (a == null || v == null) ? null : a + v; }, 0);
+  return qSlice.reduce((a, qk) => { const v = stmtData[def.key]?.[qk]; return (a == null || v == null) ? null : a + v; }, 0);
 }
 
 function renderStatementWorkspace(container, data, isQuarterly) {
   const allDefs = STMT_METRICS[activeStmt];
-  let stmtData = data[activeStmt] || {}, stmtMeta = data.meta?.[activeStmt] || {};
+  const { stmtData, stmtMeta } = enrichStatementData(data, activeStmt);
   const stmtCellMeta = data.cellMeta?.[activeStmt] || {};
-  if (activeStmt === "income") {
-    const enr = enrichEbitda(data);
-    stmtData = enr.inc;
-    stmtMeta = { ...stmtMeta, ebitda: enr.ebMeta };
-  }
   if (!allDefs.some(d => d.key === selectedMetricKey)) selectedMetricKey = allDefs[0].key;
   if (activeStmt !== "income") compareRevNet = false;
 
@@ -222,7 +234,8 @@ function renderStatementWorkspace(container, data, isQuarterly) {
   const lineItemLabel = (cm?.l && cm.l !== selDef.key) ? cm.l : selDef.label;
   const periodEnd = selectedCell.yr === "TTM" ? `Ending ${data.quarterly?.periodEnds?.[qLatest4[3]] || qLatest4[3]}` : (data.periodEnds?.[selectedCell.yr] || `${isQuarterly ? "" : "FY "}${selectedCell.yr}`);
   const filing = selectedCell.yr === "TTM" ? null : (data.filings?.[selectedCell.yr] || null);
-  const xbrlTag = selectedCell.yr === "TTM" ? `Calculated: Sum/Latest of ${qLatest4.join(", ")}` : (cm?.t || (selDef.key === "ebitda" && !data.tags?.ebitda ? "Calculated: Operating Income + D&A" : (data.tags?.[selDef.key] || data.source)));
+  const calcHints = { ebitda: "Calculated: Operating Income + D&A", nonOpInc: "Calculated: Pretax Income − Operating Income", totalOpEx: "Calculated: Cost of Goods Sold + Operating Expenses", netDebt: "Calculated: Total Debt − (Cash & ST Investments)" };
+  const xbrlTag = selectedCell.yr === "TTM" ? `Calculated: Sum/Latest of ${qLatest4.join(", ")}` : (cm?.t || calcHints[selDef.key] || data.tags?.[selDef.key] || data.source);
   const unitDisplay = cm?.u || data.unitsNote || data.currency;
   const valInfo = data.validation;
   const valBadge = valInfo ? (valInfo.badgeLabel || (valInfo.status === "pass" ? "All Passed" : (valInfo.status === "unverified" ? "Unverified" : `${valInfo.warnings} Flagged`))) : "";
@@ -234,7 +247,7 @@ function renderStatementWorkspace(container, data, isQuarterly) {
       <div class="mini-pills">${rangeOptions}</div>
       <div class="mini-pills">
         ${!compareRevNet ? `<button class="mini-pill ${showYoYLine ? "active" : ""}" id="yoyBtn">YoY Growth %</button>` : ""}
-        <button class="mini-pill ${expandStmtLines ? "active" : ""}" id="expandLinesBtn">${expandStmtLines ? `Compact` : `Detailed (${allDefs.length})`}</button>
+        <button class="mini-pill ${expandStmtLines ? "active" : ""}" id="expandLinesBtn">${expandStmtLines ? `Core Lines` : `All (${allDefs.length})`}</button>
       </div>
     </div>
     <div class="stats-grid">
