@@ -14,6 +14,7 @@ from sec_edgar import (
     fetch_us_sec_complete,
     SCOPE_DEFAULTS,
 )
+from sec_13f import build_13f_database
 
 OUT_DIR = "data"
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -254,6 +255,10 @@ def save_json(filename, payload):
 
 def main():
     directory = fetch_sec_directory()
+    if os.environ.get("ONLY_13F", "").strip() == "1":
+        build_13f_database(directory, OUT_DIR)
+        return
+
     sp500 = fetch_sp500_tickers()
     targets = {}
     for tick, name, sp_cik in sp500:
@@ -314,6 +319,7 @@ def main():
     dir_rows = [[tick, info["name"], info["exchange"], 1 if tick in preloaded_us else 0] for tick, info in directory.items()]
     dir_rows.sort(key=lambda r: (-r[3], r[0]))
     save_json("us_directory.json", dir_rows)
+    build_13f_database(directory, OUT_DIR)
     print(f"Done: {len(preloaded_us)} US preloaded, {len(dir_rows)} US searchable.")
 
 
