@@ -17,6 +17,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="topbar-left">
+        <button id="menuBtn" class="menu-btn" aria-label="Open menu">☰</button>
         <button id="topBackBtn" class="nav-back-btn hidden">← Back</button>
         <button id="brandHomeBtn" class="brand-mark">
           <span class="brand-icon">F</span>
@@ -30,6 +31,19 @@
       </div>
     </div>
   </header>
+
+  <!-- SLIDE-OUT HAMBURGER NAVIGATION DRAWER -->
+  <div id="drawerBackdrop" class="drawer-backdrop"></div>
+  <aside id="navDrawer" class="nav-drawer" aria-label="Navigation menu">
+    <div class="drawer-head">
+      <div class="brand-mark" style="cursor:default;">
+        <span class="brand-icon">F</span>
+        <span>FinLens</span>
+      </div>
+      <button id="closeDrawerBtn" class="icon-btn">✕</button>
+    </div>
+    <div id="drawerNavContent" class="drawer-body"></div>
+  </aside>
 
   <main class="container">
 
@@ -139,6 +153,14 @@
         <div class="section-pills" id="sectionPillsBar"></div>
         <div id="sectionStage" style="margin-top:10px;"></div>
       </div>
+    </section>
+
+    <!-- VIEW 4: SETTINGS SCREEN -->
+    <section id="view-settings" class="hidden" style="max-width:680px;margin:0 auto;">
+      <div class="section-head" style="margin-bottom:12px;">
+        <h2 style="margin:0;font-size:19px;">⚙️ Platform Settings</h2>
+      </div>
+      <div id="settingsContent"></div>
     </section>
 
   </main>
