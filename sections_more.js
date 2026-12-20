@@ -33,14 +33,22 @@ function computeRatiosForData(data, manualMcap = null) {
   const seriesOf = fn => { const out = {}; yrs.forEach(y => { const v = fn(y); if (v != null && isFinite(v)) out[y] = v; }); return out; };
   const safeDiv = (a, b, mult = 1) => (a != null && b != null && b !== 0) ? (a / b) * mult : null;
 
-  const lRev = _latestPair(inc.revenue, yrs).val, lGp = _latestPair(inc.grossProfit, yrs).val;
-  const lOp = _latestPair(inc.opInc, yrs).val, lEb = _latestPair(inc.ebitda, yrs).val;
+  const lRev = _latestPair(inc.revenue, yrs).val, lOp = _latestPair(inc.opInc, yrs).val, lEb = _latestPair(inc.ebitda, yrs).val;
   const lNi = _latestPair(inc.netInc, yrs).val, lFcf = _latestPair(cf.fcf, yrs).val;
-  const lEq = _latestPair(bal.totalEquity, yrs).val, lTb = _latestPair(bal.tangibleEquity, yrs).val;
-  const lNd = _latestPair(bal.netDebt, yrs).val;
+  const lEq = _latestPair(bal.totalEquity, yrs).val, lTb = _latestPair(bal.tangibleEquity, yrs).val, lNd = _latestPair(bal.netDebt, yrs).val;
   const ev = (mcap != null && lNd != null) ? (mcap + lNd) : mcap;
 
   return {
+    profitability: [
+      { name: "Gross Margin", fmt: "%", history: seriesOf(y => safeDiv(inc.grossProfit?.[y], inc.revenue?.[y], 100)), formula: "(Gross Profit ÷ Revenue) × 100", explain: "Share of revenue retained after Cost of Goods Sold; core indicator of pricing power." },
+      { name: "Operating Margin (EBIT %)", fmt: "%", history: seriesOf(y => safeDiv(inc.opInc?.[y], inc.revenue?.[y], 100)), formula: "(Operating Income ÷ Revenue) × 100", explain: "Core operating profitability after operating expenses." },
+      { name: "EBITDA Margin", fmt: "%", history: seriesOf(y => safeDiv(inc.ebitda?.[y], inc.revenue?.[y], 100)), formula: "(EBITDA ÷ Revenue) × 100", explain: "Operating cash margin before depreciation & amortisation." },
+      { name: "Net Profit Margin", fmt: "%", history: seriesOf(y => safeDiv(inc.netInc?.[y], inc.revenue?.[y], 100)), formula: "(Net Income ÷ Revenue) × 100", explain: "Bottom-line profit earned per dollar of sales." },
+      { name: "Free Cash Flow Margin", fmt: "%", history: seriesOf(y => safeDiv(cf.fcf?.[y], inc.revenue?.[y], 100)), formula: "(FCF ÷ Revenue) × 100", explain: "Share of sales converted into distributable cash flow." },
+      { name: "Return on Equity (ROE)", fmt: "%", history: seriesOf(y => (bal.totalEquity?.[y] > 0 ? safeDiv(inc.netInc?.[y], bal.totalEquity?.[y], 100) : null)), formula: "(Net Income ÷ Total Equity) × 100", explain: "Return generated on shareholders' equity." },
+      { name: "Pre-Tax ROIC", fmt: "%", history: seriesOf(y => { const cashAll = bal.cashAndStInv?.[y] ?? (bal.cash?.[y] || 0); const ic = (bal.debt?.[y] ?? 0) + (bal.totalEquity?.[y] ?? 0) - cashAll; return ic > 0 ? safeDiv(inc.opInc?.[y], ic, 100) : null; }), formula: "Operating Income ÷ (Debt + Equity − Cash)", explain: "Pre-tax operating return on net invested capital." },
+      { name: "Return on Assets (ROA)", fmt: "%", history: seriesOf(y => safeDiv(inc.netInc?.[y], bal.assets?.[y], 100)), formula: "(Net Income ÷ Total Assets) × 100", explain: "Profit generated relative to total assets." }
+    ],
     valuation: [
       { name: "Price / Earnings (P/E)", fmt: "x", latest: mcap != null ? safeDiv(mcap, lNi) : null, history: {}, formula: "Market Cap ÷ Net Income", explain: "Price paid per dollar of annual net earnings." },
       { name: "Price / Sales (P/S)", fmt: "x", latest: mcap != null ? safeDiv(mcap, lRev) : null, history: {}, formula: "Market Cap ÷ Revenue", explain: "Market value relative to annual sales." },
@@ -50,16 +58,6 @@ function computeRatiosForData(data, manualMcap = null) {
       { name: "EV / EBITDA", fmt: "x", latest: (ev != null && lEb > 0) ? safeDiv(ev, lEb) : null, history: {}, formula: "(Market Cap + Net Debt) ÷ EBITDA", explain: "Enterprise valuation multiple before D&A, interest & taxes." },
       { name: "EV / EBIT", fmt: "x", latest: (ev != null && lOp > 0) ? safeDiv(ev, lOp) : null, history: {}, formula: "(Market Cap + Net Debt) ÷ Operating Income", explain: "Enterprise valuation relative to core operating profit." },
       { name: "Free Cash Flow Yield", fmt: "%", latest: mcap != null ? safeDiv(lFcf, mcap, 100) : null, history: {}, formula: "(FCF ÷ Market Cap) × 100", explain: "Free cash return relative to market cap." }
-    ],
-    profitability: [
-      { name: "Gross Margin", fmt: "%", history: seriesOf(y => safeDiv(inc.grossProfit?.[y], inc.revenue?.[y], 100)), formula: "(Gross Profit ÷ Revenue) × 100", explain: "Percentage of revenue retained after Cost of Goods Sold; core indicator of pricing power." },
-      { name: "Operating Margin (EBIT %)", fmt: "%", history: seriesOf(y => safeDiv(inc.opInc?.[y], inc.revenue?.[y], 100)), formula: "(Operating Income ÷ Revenue) × 100", explain: "Core operating profitability after operating expenses." },
-      { name: "EBITDA Margin", fmt: "%", history: seriesOf(y => safeDiv(inc.ebitda?.[y], inc.revenue?.[y], 100)), formula: "(EBITDA ÷ Revenue) × 100", explain: "Operating cash margin before depreciation & amortisation." },
-      { name: "Net Profit Margin", fmt: "%", history: seriesOf(y => safeDiv(inc.netInc?.[y], inc.revenue?.[y], 100)), formula: "(Net Income ÷ Revenue) × 100", explain: "Bottom-line profit earned per dollar of sales." },
-      { name: "Free Cash Flow Margin", fmt: "%", history: seriesOf(y => safeDiv(cf.fcf?.[y], inc.revenue?.[y], 100)), formula: "(FCF ÷ Revenue) × 100", explain: "Share of sales converted into distributable cash flow." },
-      { name: "Return on Equity (ROE)", fmt: "%", history: seriesOf(y => (bal.totalEquity?.[y] > 0 ? safeDiv(inc.netInc?.[y], bal.totalEquity?.[y], 100) : null)), formula: "(Net Income ÷ Total Equity) × 100", explain: "Return generated on shareholders' equity." },
-      { name: "Pre-Tax ROIC", fmt: "%", history: seriesOf(y => { const cashAll = bal.cashAndStInv?.[y] ?? (bal.cash?.[y] || 0); const ic = (bal.debt?.[y] ?? 0) + (bal.totalEquity?.[y] ?? 0) - cashAll; return ic > 0 ? safeDiv(inc.opInc?.[y], ic, 100) : null; }), formula: "Operating Income ÷ (Debt + Equity − Cash)", explain: "Pre-tax operating return on net invested capital." },
-      { name: "Return on Assets (ROA)", fmt: "%", history: seriesOf(y => safeDiv(inc.netInc?.[y], bal.assets?.[y], 100)), formula: "(Net Income ÷ Total Assets) × 100", explain: "Profit generated relative to total assets." }
     ],
     liquidity: [
       { name: "Current Ratio", fmt: "x", history: seriesOf(y => safeDiv(bal.currentAssets?.[y], bal.currentLiabilities?.[y])), formula: "Current Assets ÷ Current Liabilities", explain: "Short-term liquidity cushion covering 12-month obligations." },
@@ -94,15 +92,9 @@ function formatRatioVal(val, fmt) {
   return val.toFixed(2);
 }
 
-async function renderSectionRatios(stage, data) {
+function renderSectionRatios(stage, data, autoMcap = null) {
   if (!data || !data.years || !data.years.length) { stage.innerHTML = `<div class="card"><div class="loading-msg">Financial filings for <strong>${esc(currentStock.ticker)}</strong> aren't cached in <code>data/</code> yet.</div></div>`; return; }
-  const key = stockStorageKey(currentStock);
-  let savedMcap = safeGet(`finlens_mcap_v1_${key}`, null);
-  if (!savedMcap && activeRatioCat === "valuation") {
-    const q = await fetchLiveQuoteForStock(currentStock);
-    const sh = _latestPair(data.income?.dilutedShares, data.years).val || _latestPair(data.income?.basicShares, data.years).val;
-    if (q && q.price && sh) savedMcap = Math.round(q.price * sh);
-  }
+  const key = stockStorageKey(currentStock), savedMcap = safeGet(`finlens_mcap_v1_${key}`, null) || autoMcap;
   const cats = [{ id: "profitability", label: "Profitability" }, { id: "valuation", label: "Valuation" }, { id: "liquidity", label: "Liquidity" }, { id: "solvency", label: "Debt & Solvency" }, { id: "efficiency", label: "Efficiency" }];
   const ratiosByCat = computeRatiosForData(data, savedMcap), items = ratiosByCat[activeRatioCat] || [], yrs = data.years;
   const gmLatest = _latestPair(ratiosByCat.profitability[0].history, yrs), omLatest = _latestPair(ratiosByCat.profitability[1].history, yrs);
@@ -118,16 +110,12 @@ async function renderSectionRatios(stage, data) {
         <div class="stat-box"><span>Debt / Equity</span><strong class="num">${formatRatioVal(deLatest.val, "x")}</strong></div>
       </div>
       <div class="controls-row"><div class="mini-pills">${cats.map(c => `<button class="mini-pill ${activeRatioCat === c.id ? "active" : ""}" data-rcat="${c.id}">${c.label}</button>`).join("")}</div></div>
-      ${activeRatioCat === "valuation" ? `
-        <div class="controls-row" style="margin-bottom:12px;">
-          <div class="field" style="flex:1;min-width:210px;"><label>Market Cap (${esc(data.currency)})</label><input id="ratioMcapInput" type="number" step="any" placeholder="Auto-filled from live quote or enter manually" value="${esc(savedMcap || "")}" /></div>
-          <button class="primary-btn" id="applyRatioMcapBtn" style="margin-top:18px;">Apply</button>
-        </div>` : ""}
+      ${activeRatioCat === "valuation" ? `<div class="controls-row" style="margin-bottom:12px;"><div class="field" style="flex:1;min-width:210px;"><label>Market Cap (${esc(data.currency)})</label><input id="ratioMcapInput" type="number" step="any" placeholder="Auto-loading live quote..." value="${esc(savedMcap || "")}" /></div><button class="primary-btn" id="applyRatioMcapBtn" style="margin-top:18px;">Apply</button></div>` : ""}
       <div class="ratio-grid" id="ratioGridContainer"></div>
       <div id="ratioChartWrap" class="hidden" style="margin-top:14px;"><div class="section-head"><h3 class="section-label" id="ratioChartTitle">Trend</h3></div><div class="chart-wrap"><canvas id="ratioChartCanvas"></canvas></div></div>
     </div>`;
 
-  stage.querySelectorAll("[data-rcat]").forEach(b => { b.onclick = () => { activeRatioCat = b.dataset.rcat; renderSectionRatios(stage, data); }; });
+  stage.querySelectorAll("[data-rcat]").forEach(b => { b.onclick = () => { activeRatioCat = b.dataset.rcat; renderSectionRatios(stage, data, autoMcap); }; });
   const applyBtn = document.getElementById("applyRatioMcapBtn");
   if (applyBtn) applyBtn.onclick = () => { const v = parseFloat(document.getElementById("ratioMcapInput").value); safeSet(`finlens_mcap_v1_${key}`, isFinite(v) && v > 0 ? v : null); renderSectionRatios(stage, data); };
 
@@ -136,7 +124,7 @@ async function renderSectionRatios(stage, data) {
     const histYrs = yrs.filter(y => r.history[y] != null);
     const latestVal = r.latest !== undefined ? r.latest : (histYrs.length ? r.history[histYrs[histYrs.length - 1]] : null);
     const card = document.createElement("div"); card.className = "ratio-card";
-    card.innerHTML = `<div class="ratio-top"><span class="ratio-name">${esc(r.name)}</span><span class="ratio-val num">${formatRatioVal(latestVal, r.fmt)}</span></div><div class="ratio-explain">${esc(r.explain)}</div><div class="ratio-formula">Formula: ${esc(r.formula)}</div>${histYrs.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="ratio-history-toggle" data-hist="${idx}">History (${histYrs.length}Y)</button><button class="ratio-history-toggle" data-plot="${idx}">Plot Trend</button></div><div class="ratio-history-drawer" id="rhist-${idx}"><div class="hist-pills">${[...histYrs].reverse().slice(0, 10).map(y => `<div class="hist-pill num"><span>${esc(y)}</span><strong>${formatRatioVal(r.history[y], r.fmt)}</strong></div>`).join("")}</div></div>` : `<div class="ratio-formula">${r.name === "Gross Margin" ? "Not reported (e.g. bank/insurer with no Cost of Revenue)." : "Requires live price / Balance Sheet line."}</div>`}`;
+    card.innerHTML = `<div class="ratio-top"><span class="ratio-name">${esc(r.name)}</span><span class="ratio-val num">${formatRatioVal(latestVal, r.fmt)}</span></div><div class="ratio-explain">${esc(r.explain)}</div><div class="ratio-formula">Formula: ${esc(r.formula)}</div>${histYrs.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="ratio-history-toggle" data-hist="${idx}">History (${histYrs.length}Y)</button><button class="ratio-history-toggle" data-plot="${idx}">Plot Trend</button></div><div class="ratio-history-drawer" id="rhist-${idx}"><div class="hist-pills">${[...histYrs].reverse().slice(0, 10).map(y => `<div class="hist-pill num"><span>${esc(y)}</span><strong>${formatRatioVal(r.history[y], r.fmt)}</strong></div>`).join("")}</div></div>` : `<div class="ratio-formula">${r.name === "Gross Margin" ? "Not reported (e.g. bank/insurer)." : "Requires live Market Cap / Balance Sheet line."}</div>`}`;
     grid.appendChild(card);
   });
   grid.querySelectorAll("[data-hist]").forEach(b => { b.onclick = () => document.getElementById(`rhist-${b.dataset.hist}`).classList.toggle("open"); });
@@ -148,6 +136,15 @@ async function renderSectionRatios(stage, data) {
       wrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
     };
   });
+
+  if (activeRatioCat === "valuation" && !savedMcap) {
+    fetchLiveQuoteForStock(currentStock).then(q => {
+      const sh = _latestPair(data.income?.dilutedShares, data.years).val || _latestPair(data.income?.basicShares, data.years).val;
+      if (q && q.price && sh && activeSection === "ratios" && activeRatioCat === "valuation") {
+        renderSectionRatios(stage, data, Math.round(q.price * sh));
+      }
+    });
+  }
 }
 
 /* SECTIONS 5, 6, 7: CLEAN AI-ONLY VIEWS */
@@ -163,33 +160,3 @@ function renderSectionRisks(stage, data) {
   stage.innerHTML = `<div id="aiRisksMount"></div>`;
   renderAiSpotlightCard(document.getElementById("aiRisksMount"), "risks", data);
 }
-
-/* SECTION 8: EXPANDED VALUATION MULTIPLES + 10Y DCF */
-async function renderSectionValuation(stage, data) {
-  if (!data || !data.years || !data.years.length) { stage.innerHTML = `<div class="card"><div class="loading-msg">Historical SEC filings are required for Valuation.</div></div>`; return; }
-  const { yrs, inc, bal, cf } = _enrichedData(data);
-  const lFcf = _latestPair(cf.fcf, yrs), lNi = _latestPair(inc.netInc, yrs), lRev = _latestPair(inc.revenue, yrs);
-  const lOp = _latestPair(inc.opInc, yrs), lEb = _latestPair(inc.ebitda, yrs), lEq = _latestPair(bal.totalEquity, yrs);
-  const lTb = _latestPair(bal.tangibleEquity, yrs), lCash = _latestPair(bal.cashAndStInv, yrs), lDebt = _latestPair(bal.debt, yrs);
-  const lSh = _latestPair(inc.dilutedShares, yrs).val || _latestPair(inc.basicShares, yrs).val || ((lNi.val && _latestPair(inc.eps, yrs).val) ? Math.round(Math.abs(lNi.val / _latestPair(inc.eps, yrs).val)) : 0);
-
-  const fcfCagr5 = calcCagr(cf.fcf, yrs, 5), revCagr5 = calcCagr(inc.revenue, yrs, 5), refG = fcfCagr5 != null ? Math.min(25, Math.max(0, fcfCagr5)) : (revCagr5 != null ? Math.min(20, Math.max(0, revCagr5)) : 8);
-  const key = stockStorageKey(currentStock);
-  let price = safeGet(`finlens_price_v1_${key}`, null);
-  if (price == null) {
-    const q = await fetchLiveQuoteForStock(currentStock);
-    if (q && q.price) price = q.price;
-  }
-  const latestBaseFcf = lFcf.val ?? lNi.val ?? 0;
-  const fcfLabel = lFcf.yr ? `Latest FCF (FY ${lFcf.yr})` : `Latest Net Inc (FY ${lNi.yr})`;
-
-  stage.innerHTML = `
-    <div class="card">
-      <div class="section-head"><h3 class="section-label">Valuation Multiples</h3><span class="badge">${esc(lRev.yr ? `FY ${lRev.yr} Fundamentals` : "SEC Filings")}</span></div>
-      <div class="form-grid" style="margin-bottom:10px;">
-        <div class="field"><label>Current Share Price (USD)</label><input id="valPriceInput" type="number" step="any" placeholder="Auto-fetched or enter price" value="${price != null ? price : ""}" /></div>
-        <div class="field"><label>Diluted Shares</label><input id="valSharesInput" type="number" step="any" value="${lSh || ""}" placeholder="Shares count" /></div>
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <span id="valMcapBanner" style="font-size:12px;color:var(--muted);"></span>
-        <button id="applyValInputsB
