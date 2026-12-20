@@ -1,44 +1,6 @@
 /* ========================================================================
-   1. STATIC UNIVERSES & CONFIGURATION
+   1. STATIC UNIVERSES & CONFIGURATION (US EQUITIES ONLY)
    ======================================================================== */
-const JSE_STOCKS = [
-  { symbol: "JSE:SBK", ticker: "SBK", exchange: "JSE", market: "JSE", name: "Standard Bank Group", hasData: true },
-  { symbol: "JSE:NPN", ticker: "NPN", exchange: "JSE", market: "JSE", name: "Naspers Ltd", hasData: true },
-  { symbol: "JSE:PRX", ticker: "PRX", exchange: "JSE", market: "JSE", name: "Prosus N.V.", hasData: true },
-  { symbol: "JSE:FSR", ticker: "FSR", exchange: "JSE", market: "JSE", name: "FirstRand Ltd", hasData: true },
-  { symbol: "JSE:CPI", ticker: "CPI", exchange: "JSE", market: "JSE", name: "Capitec Bank Holdings", hasData: true },
-  { symbol: "JSE:ABG", ticker: "ABG", exchange: "JSE", market: "JSE", name: "Absa Group Ltd", hasData: true },
-  { symbol: "JSE:NED", ticker: "NED", exchange: "JSE", market: "JSE", name: "Nedbank Group", hasData: true },
-  { symbol: "JSE:SHP", ticker: "SHP", exchange: "JSE", market: "JSE", name: "Shoprite Holdings", hasData: true },
-  { symbol: "JSE:MTN", ticker: "MTN", exchange: "JSE", market: "JSE", name: "MTN Group Ltd", hasData: true },
-  { symbol: "JSE:VOD", ticker: "VOD", exchange: "JSE", market: "JSE", name: "Vodacom Group", hasData: true },
-  { symbol: "JSE:SOL", ticker: "SOL", exchange: "JSE", market: "JSE", name: "Sasol Ltd", hasData: true },
-  { symbol: "JSE:BHG", ticker: "BHG", exchange: "JSE", market: "JSE", name: "BHP Group Ltd", hasData: true },
-  { symbol: "JSE:BTI", ticker: "BTI", exchange: "JSE", market: "JSE", name: "British American Tobacco", hasData: true },
-  { symbol: "JSE:GLN", ticker: "GLN", exchange: "JSE", market: "JSE", name: "Glencore plc", hasData: true },
-  { symbol: "JSE:AGL", ticker: "AGL", exchange: "JSE", market: "JSE", name: "Anglo American plc", hasData: true },
-  { symbol: "JSE:CFR", ticker: "CFR", exchange: "JSE", market: "JSE", name: "Richemont", hasData: true },
-  { symbol: "JSE:BID", ticker: "BID", exchange: "JSE", market: "JSE", name: "Bidcorp", hasData: true },
-  { symbol: "JSE:BVT", ticker: "BVT", exchange: "JSE", market: "JSE", name: "Bidvest Group", hasData: true },
-  { symbol: "JSE:DSY", ticker: "DSY", exchange: "JSE", market: "JSE", name: "Discovery Ltd", hasData: true },
-  { symbol: "JSE:SLM", ticker: "SLM", exchange: "JSE", market: "JSE", name: "Sanlam Ltd", hasData: true },
-  { symbol: "JSE:OMU", ticker: "OMU", exchange: "JSE", market: "JSE", name: "Old Mutual Ltd", hasData: true },
-  { symbol: "JSE:WHL", ticker: "WHL", exchange: "JSE", market: "JSE", name: "Woolworths Holdings", hasData: true },
-  { symbol: "JSE:CLS", ticker: "CLS", exchange: "JSE", market: "JSE", name: "Clicks Group", hasData: true },
-  { symbol: "JSE:MRP", ticker: "MRP", exchange: "JSE", market: "JSE", name: "Mr Price Group", hasData: true },
-  { symbol: "JSE:TFG", ticker: "TFG", exchange: "JSE", market: "JSE", name: "The Foschini Group", hasData: true },
-  { symbol: "JSE:PPH", ticker: "PPH", exchange: "JSE", market: "JSE", name: "Pepkor Holdings", hasData: true },
-  { symbol: "JSE:TBS", ticker: "TBS", exchange: "JSE", market: "JSE", name: "Tiger Brands", hasData: true },
-  { symbol: "JSE:GFI", ticker: "GFI", exchange: "JSE", market: "JSE", name: "Gold Fields Ltd", hasData: true },
-  { symbol: "JSE:HAR", ticker: "HAR", exchange: "JSE", market: "JSE", name: "Harmony Gold", hasData: true },
-  { symbol: "JSE:SSW", ticker: "SSW", exchange: "JSE", market: "JSE", name: "Sibanye Stillwater", hasData: true },
-  { symbol: "JSE:IMP", ticker: "IMP", exchange: "JSE", market: "JSE", name: "Impala Platinum", hasData: true },
-  { symbol: "JSE:EXX", ticker: "EXX", exchange: "JSE", market: "JSE", name: "Exxaro Resources", hasData: true },
-  { symbol: "JSE:APN", ticker: "APN", exchange: "JSE", market: "JSE", name: "Aspen Pharmacare", hasData: true },
-  { symbol: "JSE:GRT", ticker: "GRT", exchange: "JSE", market: "JSE", name: "Growthpoint Properties", hasData: true },
-  { symbol: "JSE:PPE", ticker: "PPE", exchange: "JSE", market: "JSE", name: "Purple Group", hasData: true }
-];
-
 const FALLBACK_US = [
   { symbol: "NASDAQ:AAPL", ticker: "AAPL", exchange: "NASDAQ", market: "US", name: "Apple Inc.", hasData: true },
   { symbol: "NASDAQ:MSFT", ticker: "MSFT", exchange: "NASDAQ", market: "US", name: "Microsoft Corp.", hasData: true },
@@ -95,17 +57,17 @@ const STMT_METRICS = {
 const COMPANY_SECTIONS = [
   { id: "overview",   num: 1, icon: "🧭", title: "Overview", desc: "Price chart, key financial highlights & company profile" },
   { id: "financials", num: 2, icon: "📊", title: "Financials", desc: "SEC EDGAR annual & quarterly statements, YoY % & verification" },
-  { id: "ratios",     num: 3, icon: "📐", title: "Financial Ratios", desc: "Valuation, profitability, liquidity, solvency & efficiency" },
-  { id: "ai",         num: 4, icon: "🤖", title: "AI Research Analyst", desc: "Gemini moat, management history, risks, citations & live chat" },
-  { id: "quality",    num: 5, icon: "🏰", title: "Business Quality & Moat", desc: "Earnings consistency, margin quality & moat evaluation" },
-  { id: "management", num: 6, icon: "👔", title: "Management & Leadership", desc: "Capital allocation track record, proxy links & notes" },
-  { id: "risks",      num: 7, icon: "⚠️", title: "Risks", desc: "Automated balance sheet/margin flags & custom risk register" },
-  { id: "valuation",  num: 8, icon: "💎", title: "Valuation", desc: "Real fundamentals baseline & interactive DCF calculator" },
-  { id: "comparison", num: 9, icon: "⚖️", title: "Company Comparison", desc: "Side-by-side comparison with US or JSE peers" },
+  { id: "ratios",     num: 3, icon: "📐", title: "Financial Ratios", desc: "Gross margin, ROE, ROIC, liquidity, solvency & efficiency" },
+  { id: "ai",         num: 4, icon: "🤖", title: "AI Research Analyst", desc: "Full Gemini report, citations & live research chat" },
+  { id: "quality",    num: 5, icon: "🏰", title: "Business Quality & Moat", desc: "AI explanation of business quality & economic moat" },
+  { id: "management", num: 6, icon: "👔", title: "Management & Leadership", desc: "AI analysis of CEO history & achievements" },
+  { id: "risks",      num: 7, icon: "⚠️", title: "Risks", desc: "AI analysis of filing/speech & future risks" },
+  { id: "valuation",  num: 8, icon: "💎", title: "Valuation", desc: "P/E, P/B, P/TBV, EV/EBITDA, yields & 10Y DCF model" },
+  { id: "comparison", num: 9, icon: "⚖️", title: "Company Comparison", desc: "Side-by-side comparison with US peers" },
   { id: "notes",      num: 10, icon: "📝", title: "Research Notes", desc: "Thesis, bull/bear case & dated research journal" }
 ];
 
-const CURRENCY_SYMBOL = { USD: "$", ZAR: "R", EUR: "€", GBP: "£", ZAc: "R" };
+const CURRENCY_SYMBOL = { USD: "$", EUR: "€", GBP: "£" };
 
 /* ========================================================================
    2. STORAGE & APPLICATION STATE
@@ -114,15 +76,15 @@ function safeGet(k, fb) { try { const v = localStorage.getItem(k); return v ? JS
 function safeSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
 let usDirectory = [];
-let watchlist = safeGet("stock_watchlist_v1", ["NASDAQ:AAPL", "NYSE:BRK.B", "JSE:SBK"]);
+let watchlist = safeGet("stock_watchlist_v1", ["NASDAQ:AAPL", "NYSE:BRK.B", "NASDAQ:NVDA"]).filter(s => !String(s).startsWith("JSE:"));
 let stockMetaCache = safeGet("stock_meta_v1", {});
-let recentStocks = safeGet("stock_recent_v1", []);
+let recentStocks = safeGet("stock_recent_v1", []).filter(r => r && r.market !== "JSE" && !String(r.symbol || "").startsWith("JSE:"));
 let currentStock = safeGet("last_stock_v4", FALLBACK_US[0]);
+if (!currentStock || currentStock.market === "JSE" || String(currentStock.symbol || "").startsWith("JSE:")) currentStock = FALLBACK_US[0];
 
 let currentView = "home";
 let prevView = "home";
 let activeSection = "hub";
-let marketFilter = "ALL";
 
 let activeStmt = "income";
 let finFreq = "annual";
@@ -138,6 +100,7 @@ let comparePeers = [];
 let compareMetricKey = "revenue";
 
 const dataCache = new Map();
+const quoteCache = new Map();
 let mountedHeaderSymbol = null;
 let activeCharts = {};
 
@@ -145,9 +108,9 @@ let activeCharts = {};
    3. UTILITIES & FORMATTING
    ======================================================================== */
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
-function stockStorageKey(stock) { return stock.market === "JSE" ? `JSE:${stock.ticker}` : `US:${(stock.ticker || "").replace(".", "-")}`; }
-function getFileSlug(stock) { return stock.market === "JSE" ? `JSE_${stock.ticker}` : `US_${(stock.ticker || "").replace(".", "-")}`; }
-function getTvSymbol(stock) { const t = (stock.ticker || "").replace("-", "."), e = (stock.exchange === "US" || stock.exchange === "OTC") ? "NASDAQ" : stock.exchange; return `${e}:${t}`; }
+function stockStorageKey(stock) { return `US:${(stock.ticker || "").replace(".", "-")}`; }
+function getFileSlug(stock) { return `US_${(stock.ticker || "").replace(".", "-")}`; }
+function getTvSymbol(stock) { const t = (stock.ticker || "").replace("-", "."), e = (!stock.exchange || stock.exchange === "US" || stock.exchange === "OTC") ? "NASDAQ" : stock.exchange; return `${e}:${t}`; }
 
 function formatMoney(val, currency = "USD", perShare = false) {
   if (val == null || isNaN(val)) return "—";
@@ -214,7 +177,7 @@ function mountTradingViewWidget(containerEl, scriptUrl, config) {
 }
 
 function findStock(sym) {
-  return JSE_STOCKS.find(s => s.symbol === sym) || usDirectory.find(s => s.symbol === sym) || FALLBACK_US.find(s => s.symbol === sym) || stockMetaCache[sym];
+  return usDirectory.find(s => s.symbol === sym) || FALLBACK_US.find(s => s.symbol === sym) || stockMetaCache[sym];
 }
 
 async function loadCompanyData(stock) {
@@ -227,6 +190,20 @@ async function loadCompanyData(stock) {
     dataCache.set(key, json);
     return json;
   } catch (e) { return null; }
+}
+
+async function fetchLiveQuoteForStock(stock) {
+  const tick = (stock.ticker || "").replace(".", "-").toUpperCase();
+  if (!tick) return null;
+  if (quoteCache.has(tick)) return quoteCache.get(tick);
+  try {
+    const ep = typeof getAiEndpoint === "function" ? getAiEndpoint() : "https://my-stock-app-liard.vercel.app/api/API/ai";
+    const r = await fetch(`${ep}?action=quote&ticker=${encodeURIComponent(tick)}`);
+    if (!r.ok) return null;
+    const q = await r.json();
+    if (q && q.price != null) { quoteCache.set(tick, q); return q; }
+  } catch (e) {}
+  return null;
 }
 
 async function loadUsDirectory() {
@@ -262,30 +239,23 @@ function renderDrawerNav() {
   const box = document.getElementById("drawerNavContent");
   const mainItems = [
     { ico: "🏠", label: "Dashboard (Home)", active: currentView === "home", fn: () => setView("home") },
-    { ico: "🔍", label: "Search Companies", active: false, fn: () => openSearchModal() },
+    { ico: "🔍", label: "Search US Stocks", active: false, fn: () => openSearchModal() },
     { ico: "📊", label: `Stock Research (${currentStock.ticker})`, active: currentView === "company" && activeSection === "hub", fn: () => openCompanyDashboard(currentStock, "hub") },
     { ico: "🏛️", label: "Investor Intelligence (13F)", active: currentView === "investors", fn: () => setView("investors") },
     { ico: "⭐", label: "Watchlist", active: currentView === "watchlist", fn: () => setView("watchlist") },
     { ico: "⚙️", label: "Settings", active: currentView === "settings", fn: () => setView("settings") }
   ];
-
   box.innerHTML = `<div class="drawer-group-title">Main Menu</div>`;
   mainItems.forEach(it => {
-    const b = document.createElement("button");
-    b.className = `drawer-item ${it.active ? "active" : ""}`;
+    const b = document.createElement("button"); b.className = `drawer-item ${it.active ? "active" : ""}`;
     b.innerHTML = `<span class="dico">${it.ico}</span><span>${esc(it.label)}</span>`;
     b.onclick = () => { closeDrawer(); it.fn(); };
     box.appendChild(b);
   });
-
-  const grp = document.createElement("div");
-  grp.className = "drawer-group-title";
-  grp.textContent = `${currentStock.ticker} Analysis`;
+  const grp = document.createElement("div"); grp.className = "drawer-group-title"; grp.textContent = `${currentStock.ticker} Analysis`;
   box.appendChild(grp);
-
   COMPANY_SECTIONS.forEach(sec => {
-    const b = document.createElement("button");
-    b.className = `drawer-item ${currentView === "company" && activeSection === sec.id ? "active" : ""}`;
+    const b = document.createElement("button"); b.className = `drawer-item ${currentView === "company" && activeSection === sec.id ? "active" : ""}`;
     b.innerHTML = `<span class="dico">${sec.icon}</span><span>${esc(sec.title)}</span>`;
     b.onclick = () => { closeDrawer(); openCompanyDashboard(currentStock, sec.id); };
     box.appendChild(b);
@@ -335,7 +305,7 @@ function renderSettingsView() {
   const curUrl = typeof getAiEndpoint === "function" ? getAiEndpoint() : "https://my-stock-app-liard.vercel.app/api/API/ai";
   box.innerHTML = `
     <div class="card">
-      <div class="section-head"><h3 class="section-label">AI Research Analyst Backend</h3></div>
+      <div class="section-head"><h3 class="section-label">AI Research &amp; Live Quote Backend</h3></div>
       <div class="field"><label>Vercel API Endpoint URL</label><input id="setAiUrlInput" type="url" value="${esc(curUrl)}" /></div>
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
         <button id="setSaveUrlBtn" class="primary-btn">Save URL</button>
@@ -344,10 +314,10 @@ function renderSettingsView() {
       </div>
     </div>
     <div class="card">
-      <div class="section-head"><h3 class="section-label">Data Universe &amp; Local Cache</h3></div>
+      <div class="section-head"><h3 class="section-label">US Data Universe &amp; Local Cache</h3></div>
       <div class="stats-grid">
         <div class="stat-box"><span>US Directory</span><strong class="num">${usDirectory.length ? usDirectory.length.toLocaleString() : FALLBACK_US.length}</strong></div>
-        <div class="stat-box"><span>JSE Equities</span><strong class="num">${JSE_STOCKS.length}</strong></div>
+        <div class="stat-box"><span>Market Coverage</span><strong>USA (SEC)</strong></div>
         <div class="stat-box"><span>Watchlist</span><strong class="num">${watchlist.length}</strong></div>
         <div class="stat-box"><span>Recently Viewed</span><strong class="num">${recentStocks.length}</strong></div>
       </div>
@@ -362,10 +332,7 @@ function renderSettingsView() {
     const st = document.getElementById("setUrlStatus"); st.textContent = "Testing...";
     try { const r = await fetch(`${document.getElementById("setAiUrlInput").value.trim()}?action=health`); const j = await r.json(); st.textContent = j.ok && j.geminiConfigured ? `Connected ✓ (${j.model})` : "Connected, key missing!"; } catch (e) { st.textContent = "Failed: " + e.message; }
   };
-  document.getElementById("clearAiCacheBtn").onclick = () => {
-    try { Object.keys(localStorage).filter(k => k.startsWith("finlens_ai_")).forEach(k => localStorage.removeItem(k)); } catch (e) {}
-    document.getElementById("setCacheMsg").textContent = "Cached AI reports cleared (notes & watchlist kept).";
-  };
+  document.getElementById("clearAiCacheBtn").onclick = () => { try { Object.keys(localStorage).filter(k => k.startsWith("finlens_ai_")).forEach(k => localStorage.removeItem(k)); } catch (e) {} document.getElementById("setCacheMsg").textContent = "Cached AI reports cleared."; };
   document.getElementById("clearRecSetBtn").onclick = () => { recentStocks = []; safeSet("stock_recent_v1", []); document.getElementById("setCacheMsg").textContent = "Recent stocks cleared."; };
 }
 
@@ -388,12 +355,11 @@ document.querySelectorAll(".bnav-btn").forEach(btn => {
 });
 
 /* ========================================================================
-   5. SEARCH ENGINE & GLOBAL SEARCH MODAL
+   5. SEARCH ENGINE (US EQUITIES ONLY)
    ======================================================================== */
-function searchCompanies(query, filter) {
+function searchCompanies(query) {
   const q = (query || "").trim().toUpperCase();
-  const usPool = usDirectory.length > 0 ? usDirectory : FALLBACK_US;
-  const pool = filter === "JSE" ? JSE_STOCKS : (filter === "US" ? usPool : [...JSE_STOCKS, ...usPool]);
+  const pool = usDirectory.length > 0 ? usDirectory : FALLBACK_US;
   let matches;
   if (!q) matches = pool.filter(s => s.hasData).slice(0, 18);
   else {
@@ -409,52 +375,46 @@ function searchCompanies(query, filter) {
   }
   const extras = [];
   if (q.length >= 1) {
-    const cleanTicker = q.replace(/^(JSE:|NASDAQ:|NYSE:)/i, "").replace(/[^A-Z0-9.-]/g, "");
+    const cleanTicker = q.replace(/^(NASDAQ:|NYSE:|AMEX:)/i, "").replace(/[^A-Z0-9.-]/g, "");
     if (cleanTicker && matches.length < 5) {
-      (filter === "JSE" ? ["JSE"] : filter === "US" ? ["NASDAQ", "NYSE"] : ["NASDAQ", "NYSE", "JSE"]).forEach(ex => {
+      ["NASDAQ", "NYSE", "AMEX"].forEach(ex => {
         const sym = `${ex}:${cleanTicker}`;
-        if (!matches.some(m => m.symbol === sym)) extras.push({ symbol: sym, ticker: cleanTicker, exchange: ex, market: ex === "JSE" ? "JSE" : "US", name: cleanTicker, isLookup: true });
+        if (!matches.some(m => m.symbol === sym)) extras.push({ symbol: sym, ticker: cleanTicker, exchange: ex, market: "US", name: cleanTicker, isLookup: true });
       });
     }
   }
   return { matches, extras };
 }
 
-function renderSearchDropdown(dropdownEl, inputEl, clearEl, filter, onSelect) {
+function renderSearchDropdown(dropdownEl, inputEl, clearEl, _filter, onSelect) {
   const q = inputEl.value;
   clearEl.style.display = q.trim() ? "block" : "none";
-  const { matches, extras } = searchCompanies(q, filter);
+  const { matches, extras } = searchCompanies(q);
   dropdownEl.innerHTML = "";
   [...matches, ...extras].forEach(s => {
     const item = document.createElement("div"); item.className = "result-item";
-    item.innerHTML = `<div class="res-left"><span class="res-ticker">${esc(s.isLookup ? `Lookup "${s.ticker}"` : s.ticker)} ${s.hasData ? '<span class="tag-ready">Stmts Ready</span>' : ""}</span><span class="res-name">${esc(s.isLookup ? `Open from ${s.exchange}` : s.name)}</span></div><span class="res-exch ${s.exchange === "JSE" ? "jse" : "us"}">${esc(s.exchange)}</span>`;
-    item.onclick = () => { dropdownEl.classList.remove("open"); inputEl.value = ""; clearEl.style.display = "none"; onSelect(s.isLookup ? { symbol: s.symbol, ticker: s.ticker, exchange: s.exchange, market: s.market, name: s.ticker } : s); };
+    item.innerHTML = `<div class="res-left"><span class="res-ticker">${esc(s.isLookup ? `Lookup "${s.ticker}"` : s.ticker)} ${s.hasData ? '<span class="tag-ready">Stmts Ready</span>' : ""}</span><span class="res-name">${esc(s.isLookup ? `Open from ${s.exchange}` : s.name)}</span></div><span class="res-exch us">${esc(s.exchange)}</span>`;
+    item.onclick = () => { dropdownEl.classList.remove("open"); inputEl.value = ""; clearEl.style.display = "none"; onSelect(s.isLookup ? { symbol: s.symbol, ticker: s.ticker, exchange: s.exchange, market: "US", name: s.ticker } : s); };
     dropdownEl.appendChild(item);
   });
   dropdownEl.classList.toggle("open", dropdownEl.children.length > 0);
 }
 
-function wireSearchInstance(inputId, clearId, dropdownId, wrapId, filtersId, onSelect) {
-  const input = document.getElementById(inputId), clear = document.getElementById(clearId), dropdown = document.getElementById(dropdownId), wrap = document.getElementById(wrapId), filterBox = document.getElementById(filtersId);
-  const refresh = () => renderSearchDropdown(dropdown, input, clear, marketFilter, onSelect);
+function wireSearchInstance(inputId, clearId, dropdownId, wrapId, onSelect) {
+  const input = document.getElementById(inputId), clear = document.getElementById(clearId), dropdown = document.getElementById(dropdownId), wrap = document.getElementById(wrapId);
+  const refresh = () => renderSearchDropdown(dropdown, input, clear, "US", onSelect);
   input.addEventListener("focus", refresh); input.addEventListener("input", refresh);
   clear.addEventListener("click", () => { input.value = ""; refresh(); input.focus(); });
   document.addEventListener("click", e => { if (!wrap.contains(e.target)) dropdown.classList.remove("open"); });
-  filterBox.querySelectorAll(".filter-pill").forEach(pill => {
-    pill.addEventListener("click", () => {
-      document.querySelectorAll(".filter-pill").forEach(p => p.classList.toggle("active", p.dataset.market === pill.dataset.market));
-      marketFilter = pill.dataset.market; refresh();
-    });
-  });
 }
 
-wireSearchInstance("homeSearchInput", "homeClearBtn", "homeDropdown", "homeSearchWrap", "homeMarketFilters", s => openCompanyDashboard(s, "hub"));
-wireSearchInstance("modalSearchInput", "modalClearBtn", "modalDropdown", "modalSearchWrap", "modalMarketFilters", s => { closeSearchModal(); openCompanyDashboard(s, "hub"); });
+wireSearchInstance("homeSearchInput", "homeClearBtn", "homeDropdown", "homeSearchWrap", s => openCompanyDashboard(s, "hub"));
+wireSearchInstance("modalSearchInput", "modalClearBtn", "modalDropdown", "modalSearchWrap", s => { closeSearchModal(); openCompanyDashboard(s, "hub"); });
 
 function openSearchModal() {
   document.getElementById("searchModal").classList.add("open");
   const inp = document.getElementById("modalSearchInput"); inp.focus();
-  renderSearchDropdown(document.getElementById("modalDropdown"), inp, document.getElementById("modalClearBtn"), marketFilter, s => { closeSearchModal(); openCompanyDashboard(s, "hub"); });
+  renderSearchDropdown(document.getElementById("modalDropdown"), inp, document.getElementById("modalClearBtn"), "US", s => { closeSearchModal(); openCompanyDashboard(s, "hub"); });
 }
 function closeSearchModal() { document.getElementById("searchModal").classList.remove("open"); }
 document.getElementById("topSearchBtn").addEventListener("click", openSearchModal);
@@ -475,9 +435,9 @@ function renderHomeScreen() {
   document.getElementById("watchlistSummaryText").textContent = watchlist.length ? `${watchlist.length} saved ${watchlist.length === 1 ? "company" : "companies"}` : "No saved companies yet";
   const chipsBox = document.getElementById("homeWatchlistChips"); chipsBox.innerHTML = "";
   watchlist.slice(0, 6).forEach(sym => {
-    const s = findStock(sym) || { symbol: sym, ticker: sym.split(":")[1] || sym, exchange: sym.split(":")[0] || "NASDAQ", market: sym.startsWith("JSE:") ? "JSE" : "US", name: sym };
+    const s = findStock(sym) || { symbol: sym, ticker: sym.split(":")[1] || sym, exchange: sym.split(":")[0] || "NASDAQ", market: "US", name: sym };
     const btn = document.createElement("button"); btn.className = "chip";
-    btn.textContent = `${s.exchange === "JSE" ? "🇿🇦" : "🇺🇸"} ${s.ticker}`;
+    btn.textContent = `🇺🇸 ${s.ticker}`;
     btn.onclick = () => openCompanyDashboard(s, "hub");
     chipsBox.appendChild(btn);
   });
@@ -491,7 +451,7 @@ function renderHomeScreen() {
   const list = document.createElement("div"); list.className = "company-list";
   recentStocks.forEach(s => {
     const known = findStock(s.symbol) || s, row = document.createElement("div"); row.className = "company-row";
-    row.innerHTML = `<div class="company-row-main"><div class="company-row-title"><span>${esc(known.name || known.ticker)}</span>${known.hasData ? '<span class="tag-ready">Stmts Ready</span>' : ""}</div><div class="company-row-sub num">${esc(known.ticker)} • ${esc(known.exchange)}</div></div><span class="res-exch ${known.exchange === "JSE" ? "jse" : "us"}">${esc(known.exchange)}</span>`;
+    row.innerHTML = `<div class="company-row-main"><div class="company-row-title"><span>${esc(known.name || known.ticker)}</span>${known.hasData ? '<span class="tag-ready">Stmts Ready</span>' : ""}</div><div class="company-row-sub num">${esc(known.ticker)} • ${esc(known.exchange)}</div></div><span class="res-exch us">${esc(known.exchange)}</span>`;
     row.onclick = () => openCompanyDashboard(known, "hub");
     list.appendChild(row);
   });
@@ -505,9 +465,9 @@ function renderWatchlistView() {
   if (!watchlist.length) { container.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);font-size:13.5px;">Your watchlist is empty. Tap <strong>+ Add Company</strong> or star any stock from its dashboard.</div>`; return; }
   const list = document.createElement("div"); list.className = "company-list";
   watchlist.forEach(sym => {
-    const s = findStock(sym) || { symbol: sym, ticker: sym.split(":")[1] || sym, exchange: sym.split(":")[0] || "NASDAQ", market: sym.startsWith("JSE:") ? "JSE" : "US", name: sym.split(":")[1] || sym };
+    const s = findStock(sym) || { symbol: sym, ticker: sym.split(":")[1] || sym, exchange: sym.split(":")[0] || "NASDAQ", market: "US", name: sym.split(":")[1] || sym };
     const row = document.createElement("div"); row.className = "company-row";
-    row.innerHTML = `<div class="company-row-main"><div class="company-row-title"><span>${esc(s.name || s.ticker)}</span>${s.hasData ? '<span class="tag-ready">Stmts Ready</span>' : ""}</div><div class="company-row-sub num">${esc(s.ticker)} • ${esc(s.exchange)}</div></div><div class="company-row-actions"><span class="res-exch ${s.exchange === "JSE" ? "jse" : "us"}">${esc(s.exchange)}</span><button class="icon-btn" title="Remove">✕</button></div>`;
+    row.innerHTML = `<div class="company-row-main"><div class="company-row-title"><span>${esc(s.name || s.ticker)}</span>${s.hasData ? '<span class="tag-ready">Stmts Ready</span>' : ""}</div><div class="company-row-sub num">${esc(s.ticker)} • ${esc(s.exchange)}</div></div><div class="company-row-actions"><span class="res-exch us">${esc(s.exchange)}</span><button class="icon-btn" title="Remove">✕</button></div>`;
     row.onclick = e => { if (!e.target.closest(".icon-btn")) openCompanyDashboard(s, "hub"); };
     row.querySelector(".icon-btn").onclick = e => { e.stopPropagation(); watchlist = watchlist.filter(w => w !== sym); safeSet("stock_watchlist_v1", watchlist); renderWatchlistView(); updateStarButtons(); };
     list.appendChild(row);
@@ -539,9 +499,9 @@ async function openCompanyDashboard(stock, targetSection = "hub") {
   setView("company", { skipCompanyRender: true });
 
   document.getElementById("coName").textContent = `${stock.name || stock.ticker} (${stock.ticker})`;
-  const exBadge = document.getElementById("coExchangeBadge"); exBadge.textContent = stock.exchange; exBadge.className = `res-exch ${stock.exchange === "JSE" ? "jse" : "us"}`;
+  const exBadge = document.getElementById("coExchangeBadge"); exBadge.textContent = stock.exchange; exBadge.className = "res-exch us";
   document.getElementById("coTickerLabel").textContent = getTvSymbol(stock);
-  document.getElementById("coMarketLabel").textContent = stock.exchange === "JSE" ? "• South Africa (JSE)" : "• United States";
+  document.getElementById("coMarketLabel").textContent = "• United States";
   document.getElementById("subCoName").textContent = stock.name || stock.ticker;
   document.getElementById("subCoTicker").textContent = getTvSymbol(stock);
   document.querySelectorAll(".exch-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.exch === stock.exchange));
@@ -577,7 +537,7 @@ function renderCompanyProfileSlot(stock, data) {
 document.querySelectorAll(".exch-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     const newExch = btn.dataset.exch, newSym = `${newExch}:${currentStock.ticker.replace("-", ".")}`, known = findStock(newSym);
-    openCompanyDashboard(known || { symbol: newSym, ticker: currentStock.ticker, exchange: newExch, market: newExch === "JSE" ? "JSE" : "US", name: currentStock.name || currentStock.ticker }, activeSection);
+    openCompanyDashboard(known || { symbol: newSym, ticker: currentStock.ticker, exchange: newExch, market: "US", name: currentStock.name || currentStock.ticker }, activeSection);
   });
 });
 
@@ -603,7 +563,11 @@ function renderHubGrid(data) {
       if (data && data.years && data.years.length) { badgeText = `${data.years.length}Y Filings`; ready = true; }
       else badgeText = sec.id === "financials" ? "TradingView Live" : "Needs Filings";
     } else if (sec.id === "ai") { badgeText = hasAiReport ? "Report Saved" : "Gemini Ready"; ready = true; }
-    else if (sec.id === "notes" && hasNotes) { badgeText = "Notes Saved"; ready = true; }
+    else if (sec.id === "quality" || sec.id === "management" || sec.id === "risks") {
+      const k2 = `finlens_ai_${sec.id === "management" ? "mgmt" : sec.id}_v1_${key}`;
+      badgeText = safeGet(k2, null) ? "AI Analysed" : "AI Ready";
+      ready = true;
+    } else if (sec.id === "notes" && hasNotes) { badgeText = "Notes Saved"; ready = true; }
     else if (sec.id === "overview") { badgeText = "Price & Profile"; ready = true; }
     const btn = document.createElement("button"); btn.className = "hub-card";
     btn.innerHTML = `<div class="hub-card-top"><span class="hub-card-title">${sec.icon} ${sec.num}. ${esc(sec.title)}</span><span class="hub-card-arrow">→</span></div><div class="hub-card-desc">${esc(sec.desc)}</div><span class="hub-card-badge ${ready ? "ready" : ""}">${esc(badgeText)}</span>`;
