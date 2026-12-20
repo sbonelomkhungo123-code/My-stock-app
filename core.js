@@ -264,6 +264,7 @@ function renderDrawerNav() {
     { ico: "🏠", label: "Dashboard (Home)", active: currentView === "home", fn: () => setView("home") },
     { ico: "🔍", label: "Search Companies", active: false, fn: () => openSearchModal() },
     { ico: "📊", label: `Stock Research (${currentStock.ticker})`, active: currentView === "company" && activeSection === "hub", fn: () => openCompanyDashboard(currentStock, "hub") },
+    { ico: "🏛️", label: "Investor Intelligence (13F)", active: currentView === "investors", fn: () => setView("investors") },
     { ico: "⭐", label: "Watchlist", active: currentView === "watchlist", fn: () => setView("watchlist") },
     { ico: "⚙️", label: "Settings", active: currentView === "settings", fn: () => setView("settings") }
   ];
@@ -294,7 +295,7 @@ function renderDrawerNav() {
 function setView(view, opts = {}) {
   if (view !== currentView && currentView !== "company") prevView = currentView;
   currentView = view;
-  ["home", "watchlist", "company", "settings"].forEach(v => {
+  ["home", "watchlist", "company", "settings", "investors"].forEach(v => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.toggle("hidden", view !== v);
   });
@@ -303,6 +304,7 @@ function setView(view, opts = {}) {
   if (view === "home") renderHomeScreen();
   if (view === "watchlist") renderWatchlistView();
   if (view === "settings") renderSettingsView();
+  if (view === "investors" && typeof renderInvestorsView === "function") renderInvestorsView();
   if (view === "company" && !opts.skipCompanyRender) openCompanyDashboard(currentStock, opts.section || activeSection);
   window.scrollTo({ top: 0, behavior: "instant" });
 }
@@ -311,13 +313,14 @@ function updateTopBar() {
   const backBtn = document.getElementById("topBackBtn"), brandBtn = document.getElementById("brandHomeBtn"), ctxLabel = document.getElementById("topContextLabel");
   if (currentView === "home") {
     backBtn.classList.add("hidden"); brandBtn.classList.remove("hidden"); ctxLabel.classList.add("hidden");
-  } else if (currentView === "watchlist" || currentView === "settings") {
+  } else if (currentView === "watchlist" || currentView === "settings" || currentView === "investors") {
     backBtn.classList.remove("hidden"); backBtn.textContent = "← Home"; brandBtn.classList.add("hidden");
-    ctxLabel.classList.remove("hidden"); ctxLabel.textContent = currentView === "watchlist" ? "Watchlist" : "Settings";
+    ctxLabel.classList.remove("hidden");
+    ctxLabel.textContent = currentView === "watchlist" ? "Watchlist" : (currentView === "investors" ? "Investor Intelligence" : "Settings");
   } else if (currentView === "company") {
     backBtn.classList.remove("hidden"); brandBtn.classList.add("hidden"); ctxLabel.classList.remove("hidden");
     if (activeSection === "hub") {
-      backBtn.textContent = prevView === "watchlist" ? "← Watchlist" : "← Home";
+      backBtn.textContent = prevView === "watchlist" ? "← Watchlist" : (prevView === "investors" ? "← Investors" : "← Home");
       ctxLabel.textContent = `${currentStock.ticker} • ${currentStock.exchange}`;
     } else {
       const sec = COMPANY_SECTIONS.find(s => s.id === activeSection);
@@ -368,7 +371,7 @@ function renderSettingsView() {
 
 document.getElementById("topBackBtn").addEventListener("click", () => {
   if (currentView === "company" && activeSection !== "hub") openCompanySection("hub");
-  else if (currentView === "company") setView(prevView === "watchlist" ? "watchlist" : "home");
+  else if (currentView === "company") setView(prevView === "watchlist" ? "watchlist" : (prevView === "investors" ? "investors" : "home"));
   else setView("home");
 });
 document.getElementById("brandHomeBtn").addEventListener("click", () => setView("home"));
