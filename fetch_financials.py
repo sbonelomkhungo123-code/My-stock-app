@@ -2,6 +2,7 @@ import csv
 import io
 import json
 import os
+import time
 from datetime import datetime, timezone
 import requests
 import yfinance as yf
@@ -25,28 +26,7 @@ EXTRA_US_TICKERS = [
     "ASML", "TSM", "BABA", "PDD", "JD", "MELI", "NU", "SE", "GRAB", "SPOT",
     "UBER", "ABNB", "COIN", "HOOD", "SOFI", "AFRM", "PYPL", "RIVN", "LCID",
     "RKLB", "ASTS", "MSTR", "GME", "RDDT", "DKNG", "ROKU", "SNAP", "PINS", "ZM",
-    "LLY", "NVO", "MRNA", "ISRG", "BRK-B", "JPM", "BAC", "GS", "MS", "V", "MA"
-]
-
-JSE_STOCKS = [
-    ("JSE:SBK", "SBK.JO", "Standard Bank Group"), ("JSE:NPN", "NPN.JO", "Naspers Ltd"),
-    ("JSE:PRX", "PRX.JO", "Prosus N.V."), ("JSE:FSR", "FSR.JO", "FirstRand Ltd"),
-    ("JSE:CPI", "CPI.JO", "Capitec Bank Holdings"), ("JSE:ABG", "ABG.JO", "Absa Group Ltd"),
-    ("JSE:NED", "NED.JO", "Nedbank Group"), ("JSE:SHP", "SHP.JO", "Shoprite Holdings"),
-    ("JSE:MTN", "MTN.JO", "MTN Group Ltd"), ("JSE:VOD", "VOD.JO", "Vodacom Group"),
-    ("JSE:SOL", "SOL.JO", "Sasol Ltd"), ("JSE:BHG", "BHG.JO", "BHP Group Ltd"),
-    ("JSE:BTI", "BTI.JO", "British American Tobacco"), ("JSE:GLN", "GLN.JO", "Glencore plc"),
-    ("JSE:AGL", "AGL.JO", "Anglo American plc"), ("JSE:CFR", "CFR.JO", "Richemont"),
-    ("JSE:BID", "BID.JO", "Bidcorp"), ("JSE:BVT", "BVT.JO", "Bidvest Group"),
-    ("JSE:DSY", "DSY.JO", "Discovery Ltd"), ("JSE:SLM", "SLM.JO", "Sanlam Ltd"),
-    ("JSE:OMU", "OMU.JO", "Old Mutual Ltd"), ("JSE:WHL", "WHL.JO", "Woolworths Holdings"),
-    ("JSE:CLS", "CLS.JO", "Clicks Group"), ("JSE:MRP", "MRP.JO", "Mr Price Group"),
-    ("JSE:TFG", "TFG.JO", "The Foschini Group"), ("JSE:PPH", "PPH.JO", "Pepkor Holdings"),
-    ("JSE:TBS", "TBS.JO", "Tiger Brands"), ("JSE:GFI", "GFI.JO", "Gold Fields Ltd"),
-    ("JSE:HAR", "HAR.JO", "Harmony Gold"), ("JSE:SSW", "SSW.JO", "Sibanye Stillwater"),
-    ("JSE:IMP", "IMP.JO", "Impala Platinum"), ("JSE:EXX", "EXX.JO", "Exxaro Resources"),
-    ("JSE:APN", "APN.JO", "Aspen Pharmacare"), ("JSE:GRT", "GRT.JO", "Growthpoint Properties"),
-    ("JSE:PPE", "PPE.JO", "Purple Group"),
+    "LLY", "NVO", "MRNA", "ISRG", "BRK-B", "JPM", "BAC", "WFC", "C", "GS", "MS", "V", "MA"
 ]
 
 YF_INCOME_MAP = [
@@ -56,10 +36,16 @@ YF_INCOME_MAP = [
     ("rd", ["Research And Development"], False),
     ("sga", ["Selling General And Administration"], False),
     ("da", ["Reconciled Depreciation", "Depreciation And Amortization In Income Statement"], False),
-    ("opEx", ["Operating Expense"], False),
+    ("opEx", ["Operating Expense", "Non Interest Expense"], False),
     ("opInc", ["Operating Income", "EBIT"], False),
     ("interestIncome", ["Interest Income", "Interest Income Non Operating"], False),
     ("interestExpense", ["Interest Expense", "Interest Expense Non Operating"], False),
+    ("netInterestIncome", ["Net Interest Income"], False),
+    ("nonInterestIncome", ["Non Interest Income"], False),
+    ("creditProvision", ["Credit Losses Provision", "Provision For Credit Losses"], False),
+    ("nonInterestExpense", ["Non Interest Expense"], False),
+    ("premiumsEarned", ["Total Premiums Earned"], False),
+    ("policyholderBenefits", ["Net Policyholder Benefits And Claims"], False),
     ("pretaxInc", ["Pretax Income"], False),
     ("taxExpense", ["Tax Provision"], False),
     ("consolidatedNetInc", ["Net Income Including Noncontrolling Interests"], False),
@@ -69,28 +55,28 @@ YF_INCOME_MAP = [
     ("eps", ["Diluted EPS", "Basic EPS"], False),
     ("basicShares", ["Basic Average Shares"], False),
     ("dilutedShares", ["Diluted Average Shares"], False),
+    ("ebitda", ["EBITDA", "Normalized EBITDA"], False),
+    ("totalOpEx", ["Total Expenses"], False),
 ]
 
 YF_BALANCE_MAP = [
-    ("cash", ["Cash And Cash Equivalents"], False),
+    ("cash", ["Cash And Cash Equivalents", "Cash Cash Equivalents And Federal Funds Sold"], False),
     ("stInvestments", ["Other Short Term Investments"], False),
     ("cashAndStInv", ["Cash Cash Equivalents And Short Term Investments"], False),
+    ("totalInvestments", ["Investments And Advances", "Available For Sale Securities"], False),
+    ("netLoans", ["Net Loan"], False),
+    ("deposits", ["Total Deposits"], False),
     ("receivables", ["Accounts Receivable", "Receivables"], False),
     ("inventory", ["Inventory"], False),
-    ("otherCurrentAssets", ["Other Current Assets"], False),
     ("currentAssets", ["Current Assets"], False),
     ("ppe", ["Net PPE"], False),
     ("goodwill", ["Goodwill"], False),
     ("intangibles", ["Other Intangible Assets", "Goodwill And Other Intangible Assets"], False),
-    ("otherAssets", ["Other Non Current Assets"], False),
     ("assets", ["Total Assets"], False),
-    ("accountsPayable", ["Accounts Payable", "Payables"], False),
     ("stDebt", ["Current Debt", "Current Debt And Capital Lease Obligation"], False),
     ("currentLiabilities", ["Current Liabilities"], False),
     ("ltDebt", ["Long Term Debt", "Long Term Debt And Capital Lease Obligation"], False),
-    ("otherLiabilities", ["Other Non Current Liabilities"], False),
     ("liabilities", ["Total Liabilities Net Minority Interest", "Total Liabilities"], False),
-    ("retainedEarnings", ["Retained Earnings"], False),
     ("equity", ["Stockholders Equity", "Common Stock Equity"], False),
     ("nciEquity", ["Minority Interest"], False),
     ("totalEquity", ["Total Equity Gross Minority Interest"], False),
@@ -101,14 +87,10 @@ YF_CASHFLOW_MAP = [
     ("netIncomeCf", ["Net Income From Continuing Operations"], False),
     ("daCf", ["Depreciation And Amortization", "Depreciation Amortization Depletion"], False),
     ("sbc", ["Stock Based Compensation"], False),
-    ("workingCapital", ["Change In Working Capital"], False),
     ("ocf", ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"], False),
     ("capex", ["Capital Expenditure"], True),
     ("acquisitions", ["Net Business Purchase And Sale", "Purchase Of Business"], True),
-    ("investPurchasesSales", ["Net Investment Purchase And Sale"], False),
     ("icf", ["Investing Cash Flow", "Cash Flow From Continuing Investing Activities"], False),
-    ("debtIssued", ["Issuance Of Debt", "Long Term Debt Issuance"], False),
-    ("debtRepaid", ["Repayment Of Debt", "Long Term Debt Payments"], True),
     ("buybacks", ["Repurchase Of Capital Stock", "Common Stock Payments"], True),
     ("dividends", ["Cash Dividends Paid", "Common Stock Dividend Paid"], True),
     ("financingCf", ["Financing Cash Flow", "Cash Flow From Continuing Financing Activities"], False),
@@ -136,7 +118,6 @@ def fetch_sec_directory():
             return directory
     except Exception as e:
         print("company_tickers_exchange err:", e)
-
     try:
         r2 = requests.get("https://www.sec.gov/files/company_tickers.json", headers=headers, timeout=25)
         if r2.status_code == 200:
@@ -175,7 +156,7 @@ def _col_to_period(col, is_quarterly):
     return f"{adj.year}-Q{(adj.month - 1) // 3 + 1}", dstr
 
 
-def _extract_yf_block(inc, bal, cf, is_quarterly, currency):
+def _extract_yf_block(inc, bal, cf, is_quarterly, currency="USD"):
     stmt_data = {"income": {}, "balance": {}, "cashflow": {}}
     meta = {"income": {}, "balance": {}, "cashflow": {}}
     cell_meta = {"income": {}, "balance": {}, "cashflow": {}}
@@ -195,8 +176,8 @@ def _extract_yf_block(inc, bal, cf, is_quarterly, currency):
                                 ends.setdefault(pk, dstr)
                                 meta[sname].setdefault(mkey, {})[pk] = "R"
                                 cell_meta[sname].setdefault(mkey, {})[pk] = {
-                                    "s": "R", "t": f"Yahoo Finance ({row_name})", "l": row_name,
-                                    "scope": SCOPE_DEFAULTS.get(mkey, "standard"), "v": "unverified", "u": currency,
+                                    "s": "R", "t": f"Yahoo Finance: {row_name}", "l": row_name,
+                                    "scope": SCOPE_DEFAULTS.get(mkey, "standard"), "v": "unverified", "u": currency, "src": "Yahoo Finance",
                                 }
                                 periods.add(pk)
                         if series:
@@ -206,44 +187,79 @@ def _extract_yf_block(inc, bal, cf, is_quarterly, currency):
     return stmt_data, meta, cell_meta, ends, tags, sorted(periods)
 
 
-def fetch_yfinance(symbol, yf_ticker, name, default_currency="USD", source_label="Yahoo Finance"):
-    t = yf.Ticker(yf_ticker)
-    currency, profile = default_currency, {}
-    try:
-        info = t.info or {}
-        currency = info.get("financialCurrency") or default_currency
-        price_raw = clean_num(info.get("currentPrice") or info.get("regularMarketPrice"))
-        if price_raw is not None and info.get("currency") == "ZAc" and currency == "ZAR":
-            price_raw /= 100.0
-        profile = {
-            "price": price_raw, "marketCap": clean_num(info.get("marketCap")),
-            "sector": info.get("sector") or "", "industry": info.get("industry") or "",
-            "description": info.get("longBusinessSummary") or "", "sharesOutstanding": clean_num(info.get("sharesOutstanding")),
-        }
-    except Exception:
-        pass
-
-    sec_low, ind_low = (profile.get("sector") or "").lower(), (profile.get("industry") or "").lower()
-    template = "bank" if ("bank" in ind_low or "capital markets" in ind_low) else ("insurance" if "insurance" in ind_low else ("reit" if "reit" in ind_low or "real estate" in sec_low else "standard"))
-
-    ann_data, ann_meta, ann_cm, ann_ends, ann_tags, ann_periods = _extract_yf_block(t.income_stmt, t.balance_sheet, t.cashflow, False, currency)
-    if not ann_periods:
+def fetch_yf_statements(tick, name, template="standard"):
+    time.sleep(0.18)
+    t = yf.Ticker(tick)
+    ann_data, ann_meta, ann_cm, ann_ends, ann_tags, ann_periods = _extract_yf_block(t.income_stmt, t.balance_sheet, t.cashflow, False, "USD")
+    q_data, q_meta, q_cm, q_ends, q_tags, q_periods = _extract_yf_block(t.quarterly_income_stmt, t.quarterly_balance_sheet, t.quarterly_cashflow, True, "USD")
+    if not ann_periods and not q_periods:
         return None
-    apply_derived_lines(ann_data["income"], ann_data["balance"], ann_data["cashflow"], ann_meta, ann_cm, ann_tags, ann_periods, template)
-
-    q_data, q_meta, q_cm, q_ends, q_tags, q_periods = _extract_yf_block(t.quarterly_income_stmt, t.quarterly_balance_sheet, t.quarterly_cashflow, True, currency)
-    if q_periods:
-        apply_derived_lines(q_data["income"], q_data["balance"], q_data["cashflow"], q_meta, q_cm, q_tags, q_periods, template)
-
-    out = {
-        "symbol": symbol, "ticker": yf_ticker.replace(".JO", ""), "name": name, "source": source_label,
-        "currency": currency, "unitsNote": f"Actual reported units ({currency})", "industryTemplate": template,
-        "profile": profile, "retrieved": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+    return {
+        "symbol": f"US:{tick}", "ticker": tick, "name": name, "source": "Yahoo Finance (yfinance)",
+        "currency": "USD", "unitsNote": "Actual reported units (USD)", "industryTemplate": template,
+        "retrieved": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
         "periodEnds": ann_ends, "tags": ann_tags, "meta": ann_meta, "cellMeta": ann_cm,
         "income": ann_data["income"], "balance": ann_data["balance"], "cashflow": ann_data["cashflow"],
         "years": ann_periods,
-        "quarterly": {"periods": q_periods[-12:], "periodEnds": q_ends, "meta": q_meta, "cellMeta": q_cm, "income": q_data["income"], "balance": q_data["balance"], "cashflow": q_data["cashflow"]},
+        "quarterly": {"periods": q_periods[-20:], "periodEnds": q_ends, "meta": q_meta, "cellMeta": q_cm, "income": q_data["income"], "balance": q_data["balance"], "cashflow": q_data["cashflow"]},
     }
+
+
+def merge_yf_primary_with_sec(yf_out, sec_out):
+    if not yf_out and not sec_out:
+        return None
+    if not yf_out:
+        return sec_out
+    if not sec_out:
+        tmpl = yf_out.get("industryTemplate", "standard")
+        apply_derived_lines(yf_out["income"], yf_out["balance"], yf_out["cashflow"], yf_out["meta"], yf_out["cellMeta"], yf_out["tags"], yf_out["years"], tmpl)
+        if yf_out["quarterly"]["periods"]:
+            apply_derived_lines(yf_out["quarterly"]["income"], yf_out["quarterly"]["balance"], yf_out["quarterly"]["cashflow"], yf_out["quarterly"]["meta"], yf_out["quarterly"]["cellMeta"], yf_out["tags"], yf_out["quarterly"]["periods"], tmpl)
+        yf_out["validation"] = validate_statements(yf_out)
+        return yf_out
+
+    template = sec_out.get("industryTemplate") or yf_out.get("industryTemplate") or "standard"
+    out = dict(sec_out)
+    out["source"] = "Yahoo Finance (Primary) + SEC EDGAR (Backfill & Verification)"
+
+    def merge_block(yf_blk, sec_blk, p_list_key):
+        merged_periods = sorted(set(yf_blk.get(p_list_key, [])) | set(sec_blk.get(p_list_key, [])))
+        limit = 20
+        merged_periods = merged_periods[-limit:]
+        sec_blk[p_list_key] = merged_periods
+        for k, v in yf_blk.get("periodEnds", {}).items():
+            sec_blk.setdefault("periodEnds", {}).setdefault(k, v)
+        for sname in ("income", "balance", "cashflow"):
+            all_keys = set(sec_blk.get(sname, {}).keys()) | set(yf_blk.get(sname, {}).keys())
+            for mk in all_keys:
+                y_ser = yf_blk.get(sname, {}).get(mk, {})
+                s_ser = sec_blk.get(sname, {}).setdefault(mk, {})
+                y_cm = yf_blk.get("cellMeta", {}).get(sname, {}).get(mk, {})
+                s_cm = sec_blk.get("cellMeta", {}).setdefault(sname, {}).setdefault(mk, {})
+                y_m = yf_blk.get("meta", {}).get(sname, {}).get(mk, {})
+                s_m = sec_blk.get("meta", {}).setdefault(sname, {}).setdefault(mk, {})
+                for p, val in y_ser.items():
+                    if val is None:
+                        continue
+                    sec_val = s_ser.get(p)
+                    sec_cell = s_cm.get(p, {})
+                    # Keep SEC R-file verified metadata/links if SEC matches Yahoo Finance within 2%
+                    if sec_val is not None and sec_cell.get("v") == "verified" and abs(val - sec_val) <= max(1e6, 0.02 * max(abs(val), 1.0)):
+                        s_ser[p] = val
+                        s_m[p] = y_m.get(p, "R")
+                        s_cm[p] = {**sec_cell, "src": "Yahoo Finance + SEC Verified"}
+                    elif p not in s_ser or s_ser[p] is None or p in yf_blk.get(p_list_key, []):
+                        s_ser[p] = val
+                        s_m[p] = y_m.get(p, "R")
+                        yc = dict(y_cm.get(p, {}))
+                        if sec_cell.get("rUrl"):
+                            yc["rUrl"] = sec_cell["rUrl"]; yc["rFile"] = sec_cell.get("rFile", "")
+                        s_cm[p] = yc
+
+    merge_block(yf_out, out, "years")
+    merge_block(yf_out["quarterly"], out["quarterly"], "periods")
+    apply_derived_lines(out["income"], out["balance"], out["cashflow"], out["meta"], out["cellMeta"], out["tags"], out["years"], template)
+    apply_derived_lines(out["quarterly"]["income"], out["quarterly"]["balance"], out["quarterly"]["cashflow"], out["quarterly"]["meta"], out["quarterly"]["cellMeta"], out["tags"], out["quarterly"]["periods"], template)
     out["validation"] = validate_statements(out)
     return out
 
@@ -276,45 +292,37 @@ def main():
     extra_raw = os.environ.get("EXTRA_TICKER", "").strip().upper()
     if extra_raw:
         for extra in [x.strip() for x in extra_raw.split(",") if x.strip()]:
-            if extra.endswith(".JO"):
-                base = extra[:-3]
-                if not any(s[0] == f"JSE:{base}" for s in JSE_STOCKS):
-                    JSE_STOCKS.append((f"JSE:{base}", extra, base))
-            else:
-                t_clean = extra.replace(".", "-")
-                info = directory.get(t_clean, {})
-                targets[t_clean] = (info.get("name", t_clean), info.get("cik"))
+            t_clean = extra.replace(".", "-")
+            info = directory.get(t_clean, {})
+            targets[t_clean] = (info.get("name", t_clean), info.get("cik"))
 
-    preloaded_us, sec_403_streak, sec_enabled = set(), 0, True
+    preloaded_us, sec_403_streak, sec_enabled, yf_enabled = set(), 0, True, True
     for tick, (name, sp_cik) in targets.items():
         try:
             sec_info = directory.get(tick, {})
             cik = sec_info.get("cik") or sp_cik
-            data = None
+            yf_data, sec_data = None, None
+            if yf_enabled:
+                try:
+                    yf_data = fetch_yf_statements(tick, sec_info.get("name") or name, "insurance" if tick in ("BRK-B", "BRK-A") else "standard")
+                except Exception as ye:
+                    if "Too Many Requests" in str(ye) or "429" in str(ye):
+                        print("Yahoo Finance rate limit hit, using SEC EDGAR for remaining tickers.")
+                        yf_enabled = False
             if sec_enabled and cik:
-                data, code = fetch_us_sec_complete(tick, sec_info.get("name") or name, cik)
+                sec_data, code = fetch_us_sec_complete(tick, sec_info.get("name") or name, cik)
                 if code == 403:
                     sec_403_streak += 1
                     if sec_403_streak >= 3:
-                        print("SEC returned 403 3x, switching remaining US tickers to yfinance fallback.")
                         sec_enabled = False
                 else:
                     sec_403_streak = 0
-            if not data:
-                data = fetch_yfinance(f"US:{tick}", tick, name, "USD", "Yahoo Finance (yfinance)")
-            if data:
-                save_json(f"US_{tick}.json", data)
+            merged = merge_yf_primary_with_sec(yf_data, sec_data)
+            if merged:
+                save_json(f"US_{tick}.json", merged)
                 preloaded_us.add(tick)
         except Exception as e:
             print("ERR US:", tick, e)
-
-    for sym, yf_tick, name in JSE_STOCKS:
-        try:
-            data = fetch_yfinance(sym, yf_tick, name, "ZAR", "Yahoo Finance (JSE)")
-            if data:
-                save_json(sym.replace(":", "_") + ".json", data)
-        except Exception as e:
-            print("ERR JSE:", sym, e)
 
     dir_rows = [[tick, info["name"], info["exchange"], 1 if tick in preloaded_us else 0] for tick, info in directory.items()]
     dir_rows.sort(key=lambda r: (-r[3], r[0]))
