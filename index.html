@@ -9,10 +9,21 @@
   <meta name="apple-mobile-web-app-title" content="FinLens" />
   <title>FinLens • US Financial Research Platform</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310b981'/%3E%3Cpath d='M14 44 L26 30 L36 36 L50 18' stroke='white' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='50' cy='18' r='4' fill='white'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=2" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
+  <script>
+    window.addEventListener("error", function (e) {
+      var b = document.getElementById("jsErrBanner");
+      if (b) {
+        b.style.display = "block";
+        var f = e.filename ? e.filename.split("/").pop().split("?")[0] : "script";
+        b.textContent += f + ":" + e.lineno + " " + e.message + " | ";
+      }
+    });
+  </script>
 </head>
 <body>
+  <div id="jsErrBanner" style="display:none;background:#7f1d1d;color:#fecaca;padding:8px 12px;font-size:12px;"></div>
 
   <header class="topbar">
     <div class="topbar-inner">
@@ -46,7 +57,6 @@
 
   <main class="container">
 
-    <!-- VIEW 1: HOME SCREEN -->
     <section id="view-home" class="home-shell">
       <div class="home-hero">
         <h1>FinLens Research</h1>
@@ -88,7 +98,6 @@
       </div>
     </section>
 
-    <!-- VIEW 2: WATCHLIST SCREEN -->
     <section id="view-watchlist" class="hidden" style="max-width:760px;margin:0 auto;">
       <div class="section-head" style="margin-bottom:12px;">
         <h2 style="margin:0;font-size:19px;">⭐ Saved Watchlist</h2>
@@ -97,7 +106,6 @@
       <div id="watchlistListContainer"></div>
     </section>
 
-    <!-- VIEW 3: COMPANY ANALYSIS DASHBOARD -->
     <section id="view-company" class="hidden">
       <div id="companyOverviewBanner">
         <div class="co-header-card">
@@ -146,7 +154,6 @@
       </div>
     </section>
 
-    <!-- VIEW 4: SETTINGS SCREEN -->
     <section id="view-settings" class="hidden" style="max-width:680px;margin:0 auto;">
       <div class="section-head" style="margin-bottom:12px;">
         <h2 style="margin:0;font-size:19px;">⚙️ Platform Settings</h2>
@@ -154,7 +161,6 @@
       <div id="settingsContent"></div>
     </section>
 
-    <!-- VIEW 5: INVESTOR INTELLIGENCE (SEC 13F) -->
     <section id="view-investors" class="hidden" style="max-width:980px;margin:0 auto;">
       <div class="section-head" style="margin-bottom:12px;">
         <h2 style="margin:0;font-size:19px;">🏛️ Investor Intelligence (13F)</h2>
@@ -202,12 +208,13 @@
     </div>
   </div>
 
-  <script src="config.js"></script>
-  <script src="core.js"></script>
-  <script src="ai_analyst.js"></script>
-  <script src="investor_intel.js"></script>
-  <script src="sections.js"></script>
-  <script src="sections_more.js"></script>
-  <script src="sections_extra.js"></script>
+  <script src="config.js?v=2"></script>
+  <script src="core.js?v=2"></script>
+  <script src="ai_analyst.js?v=2"></script>
+  <script src="investor_intel.js?v=2"></script>
+  <script src="stmt_view.js?v=2"></script>
+  <script src="sections.js?v=2"></script>
+  <script src="sections_more.js?v=2"></script>
+  <script src="sections_extra.js?v=2"></script>
 </body>
 </html>
